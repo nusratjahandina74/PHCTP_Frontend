@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check, X, Eye, MailOpen, Reply, TrendingUp } from "lucide-react";
+import { Check, X, Eye, MailOpen, Reply, TrendingUp, Printer } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {
   PageHeader, SectionCard, DataTable, Pagination, SearchBar, FormField, StatusBadge, Modal, Select, Textarea, useToast,
 } from "../../components/common.jsx";
+import { AdmissionFormPrintView } from "../../components/AdmissionFormPHCTP.jsx";
 import { api } from "../../api/crud.js";
 import { addDonationImpact } from "../../api/coreAuth.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
@@ -170,10 +171,11 @@ export function DonationsPage() {
 // --- Applications ----------------------------------------------------------
 
 export function ApplicationsPage() {
-  const { date } = useOrgConfig();
+  const { date, org } = useOrgConfig();
   const toast = useToast();
   const [status, setStatus] = useState("");
   const [type, setType] = useState("");
+  const [printRow, setPrintRow] = useState(null);
   const list = useList(api.applications, { status, type });
 
   const TYPES = ["", "school-admission", "training-enrollment", "doctor-appointment", "volunteer", "general"];
@@ -194,6 +196,7 @@ export function ApplicationsPage() {
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", className: "text-right", render: (r) => (
       <div className="flex justify-end gap-1">
+        {r.type === "training-enrollment" && <Button variant="ghost" size="icon" title="View / print admission form" onClick={() => setPrintRow(r)}><Printer className="h-4 w-4 text-sky-600" /></Button>}
         {r.status !== "reviewing" && <Button variant="ghost" size="icon" title="Mark reviewing" onClick={() => setDocStatus(r, "reviewing")}><Eye className="h-4 w-4" /></Button>}
         {r.status !== "approved" && <Button variant="ghost" size="icon" title="Approve" onClick={() => setDocStatus(r, "approved")}><Check className="h-4 w-4 text-emerald-600" /></Button>}
         {r.status !== "rejected" && <Button variant="ghost" size="icon" title="Reject" onClick={() => setDocStatus(r, "rejected")}><X className="h-4 w-4 text-destructive" /></Button>}
@@ -220,6 +223,22 @@ export function ApplicationsPage() {
           <Pagination page={list.meta.page} pages={list.meta.pages} total={list.meta.total} onPage={list.setPage} />
         </div>
       </SectionCard>
+
+      <Modal
+        open={!!printRow}
+        onClose={() => setPrintRow(null)}
+        title="Admission form"
+        description={printRow ? `${printRow.name || ""}${printRow.phone ? ` — ${printRow.phone}` : ""}` : ""}
+        size="xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPrintRow(null)}>Close</Button>
+            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</Button>
+          </>
+        }
+      >
+        {printRow && <AdmissionFormPrintView application={printRow} org={org} />}
+      </Modal>
     </div>
   );
 }

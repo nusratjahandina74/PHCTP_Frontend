@@ -20,6 +20,8 @@ import {
   UserPlus,
   ClipboardList,
   Banknote,
+  Menu,
+  X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import ThemeToggle from "../components/ThemeToggle";
@@ -34,6 +36,7 @@ function DashboardLayout() {
   const location = useLocation();
   const role = getRole();
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   // Only a teacher who is actually assigned as the Class Teacher of at
   // least one class/section should see Attendance / Marks Entry / Report
   // Card in their sidebar — a "subject teacher" with no class assignment
@@ -371,8 +374,19 @@ function DashboardLayout() {
 
   return (
     <div className="min-h-screen bg-muted/30">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <div className="flex">
-        <aside className="w-64 border-r bg-background min-h-screen flex flex-col">
+        <aside
+          className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] border-r bg-background min-h-screen flex flex-col transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 lg:max-w-none ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
           <div className="p-6 border-b flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img
@@ -385,9 +399,18 @@ function DashboardLayout() {
                 <p className="text-xs text-muted-foreground">School Management</p>
               </div>
             </div>
-            <ThemeToggle />
+            <div className="flex items-center gap-1">
+              <ThemeToggle />
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="lg:hidden p-2 rounded-lg text-muted-foreground hover:bg-accent transition-colors"
+                aria-label="Close menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
-          <nav className="p-4 flex-1">
+          <nav className="p-4 flex-1 overflow-y-auto">
             <ul className="space-y-1">
               {getNavItems().map((item) => {
                 const Icon = item.icon;
@@ -399,6 +422,7 @@ function DashboardLayout() {
                   <li key={item.path}>
                     <Link
                       to={item.path}
+                      onClick={() => setSidebarOpen(false)}
                       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${
                         isActive
                           ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-medium"
@@ -428,10 +452,22 @@ function DashboardLayout() {
             </Button>
           </div>
         </aside>
-        <main className="flex-1 p-6 md:p-8">
-          <ErrorBoundary>
-            <Outlet />
-          </ErrorBoundary>
+        <main className="flex-1 min-w-0 overflow-x-hidden">
+          <div className="lg:hidden sticky top-0 z-20 flex items-center gap-3 border-b bg-background px-4 py-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="p-2 rounded-lg text-foreground hover:bg-accent transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="text-sm font-semibold">GFMSC</span>
+          </div>
+          <div className="p-6 md:p-8">
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
+          </div>
         </main>
       </div>
     </div>

@@ -1,0 +1,32 @@
+{
+  "name": "PHCTP — Vocational Training Project",
+  "short_name": "PHCTP",
+  "description": "Glory Bandhu-Protim Samaj Kallayan Sangstha Vocational Training Project — courses, admission and certificate verification.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["education", "training", "nonprofit"],
+  "icons": [
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

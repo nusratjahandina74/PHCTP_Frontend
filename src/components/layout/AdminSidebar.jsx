@@ -33,13 +33,14 @@ import {
   BadgeDollarSign,
   Banknote,
   PieChart,
+  X,
 } from "lucide-react";
 import { getRole, logout } from "../../api/auth";
 import { useContext } from "react";
 import { AuthContext } from "../../App";
 import { useTheme } from "../../contexts/ThemeContext";
 
-export default function AdminSidebar() {
+export default function AdminSidebar({ open = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const role = getRole();
   const { user } = useContext(AuthContext);
@@ -133,7 +134,19 @@ export default function AdminSidebar() {
   const navItems = allNavItems.filter((item) => item.roles.includes(role));
 
   return (
-    <aside className="w-72 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col min-h-screen">
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col min-h-screen transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 lg:max-w-none ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
       <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
@@ -150,12 +163,21 @@ export default function AdminSidebar() {
             </p>
           </div>
         </div>
-        <button
-          onClick={toggleTheme}
-          className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-        >
-          {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={toggleTheme}
+            className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          >
+            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          <button
+            onClick={onClose}
+            className="lg:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Close menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
@@ -166,6 +188,7 @@ export default function AdminSidebar() {
             ) : null}
           <NavLink
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-lg transition-all text-sm font-medium ${
                 isActive
@@ -199,6 +222,7 @@ export default function AdminSidebar() {
           Logout
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

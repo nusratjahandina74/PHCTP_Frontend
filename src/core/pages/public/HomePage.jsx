@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { motion, AnimatePresence, useInView } from "framer-motion";
 import {
   GraduationCap, Briefcase, Stethoscope, Heart, ArrowRight, Building2, Award,
   BookOpen, CalendarDays, CalendarClock, Quote, Megaphone, Users, Send, MessageCircle, Images,
-  MapPin, Phone, Mail, CheckCircle2, Newspaper, Target, Eye, Play,
+  MapPin, Phone, Mail, CheckCircle2, Newspaper, Target, Eye, Play, ChevronLeft, ChevronRight, X,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
@@ -15,15 +16,15 @@ import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
 
 // ---------------------------------------------------------------------------
-// GBSKS NGO landing page. Section order is fixed by design (top → bottom):
-//   1. Hero (deep navy → emerald overlay, white text, two CTAs)
-//   2. Live Impact Counter Bar (Total Branches / School Students / PHCTP
-//      Trainees / Patients Served — live DB counts)
+// PHCTP NGO landing page. Section order is fixed by design (top → bottom):
+//   1. Hero banner SLIDER (multiple CMS slides, auto-rotating, cross-fade)
+//   2. Live Impact Counter Bar (animated count-up, 100% CMS-controlled)
 //   3. Three Core Programmes (School / PHCTP / Primary Health Care)
 //   4. Notice Board & Recent News (2-column split)
 //   5. Success Stories
-//   6. Remaining CMS sections (mission text, closing CTA, …)
+//   6. Remaining CMS sections (chairman message, mission, gallery, blog, …)
 // Every word comes from GET /api/public/home (+ /news) — nothing is hard-coded.
+// All movement is driven by framer-motion so no part of the page looks static.
 // ---------------------------------------------------------------------------
 
 const PROJECT_ICON = { school: GraduationCap, training: Briefcase, medical: Stethoscope, general: Heart };
@@ -40,12 +41,174 @@ const IMPACT_ACCENTS = [
   "text-rose-600 dark:text-rose-400",
 ];
 
-// The three flagship programmes — each links to its own dedicated landing page.
+// The three flagship programmes — each links to its own dedicated in-app
+// landing page (school / training / medical), so links stay INTERNAL.
 const PROGRAMMES = [
-  { key: "school", to: "/school", icon: GraduationCap, labelKey: "prog.school", descKey: "prog.school.desc" },
-  { key: "training", to: "/site/training", icon: Briefcase, labelKey: "prog.training", descKey: "prog.training.desc" },
-  { key: "medical", to: "/site/medical", icon: Stethoscope, labelKey: "prog.medical", descKey: "prog.medical.desc" },
+  { key: "school", to: "/school", icon: GraduationCap, labelKey: "prog.school", descKey: "prog.school.desc", external: false },
+  { key: "training", to: "/site/training", icon: Briefcase, labelKey: "prog.training", descKey: "prog.training.desc", external: false },
+  { key: "medical", to: "/site/medical", icon: Stethoscope, labelKey: "prog.medical", descKey: "prog.medical.desc", external: false },
 ];
+
+// A CMS-authored link is external when it is an absolute http(s) URL.
+const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
+
+// --- Animation primitives --------------------------------------------------
+
+// Scroll-reveal wrapper: fades + lifts its children into view once. Exported so
+// the training/medical/transparency pages can reuse the exact same motion.
+export function Reveal({ children, delay = 0, className }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.5, delay, ease: "easeOut" }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+// Animated count-up number: counts from 0 → value the first time it scrolls
+// into view, so the Impact Stats bar feels alive instead of static.
+export function CountUp({ value = 0, suffix = "", duration = 1600, className }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin: "-60px" });
+  const [display, setDisplay] = useState(0);
+  const target = Number(value) || 0;
+
+  useEffect(() => {
+    if (!inView || target === 0) { if (inView) setDisplay(target); return undefined; }
+    let raf;
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, target, duration]);
+
+  return <span ref={ref} className={className}>{display.toLocaleString()}{suffix}</span>;
+}
+
+// Card hover-lift wrapper (subtle spring so cards feel interactive).
+export function HoverLift({ children, className }) {
+  return (
+    <motion.div className={className} whileHover={{ y: -8 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
+      {children}
+    </motion.div>
+  );
+}
+
+// --- Hero slider -----------------------------------------------------------
+
+export function HeroSlider({ slides, org, page, t }) {
+  const [index, setIndex] = useState(0);
+  const count = slides.length;
+
+  useEffect(() => {
+    if (count <= 1) return undefined;
+    const id = setInterval(() => setIndex((i) => (i + 1) % count), 6000);
+    return () => clearInterval(id);
+  }, [count]);
+
+  const go = (dir) => setIndex((i) => (i + dir + count) % count);
+  const active = slides[index] || {};
+
+  return (
+    <section className="relative isolate overflow-hidden bg-slate-900 text-white">
+      {/* Cross-fading slide backgrounds */}
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={index}
+          initial={{ opacity: 0, scale: 1.08 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1, ease: "easeOut" }}
+          className="absolute inset-0"
+        >
+          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover opacity-40" />}
+        </motion.div>
+      </AnimatePresence>
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
+
+      <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
+        <div className="max-w-3xl">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+            >
+              <Badge className="bg-emerald-600 text-white border-0 mb-4">{org.tagline || "Non-profit • Bangladesh"}</Badge>
+              <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white">
+                {active.heading || page.title || org.name}
+              </h1>
+              <p className="mt-4 text-base md:text-lg text-slate-200 max-w-2xl">
+                {active.subheading || org.about}
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {active.ctaLabel ? (
+                  <Button asChild size="lg" className="bg-emerald-600 text-white hover:bg-emerald-700">
+                    <a href={active.ctaLink || "#programmes"}>{active.ctaLabel} <ArrowRight className="h-4 w-4" /></a>
+                  </Button>
+                ) : (
+                  <Button asChild size="lg" className="bg-emerald-600 text-white hover:bg-emerald-700">
+                    <a href="#programmes">{t("home.heroCta1")} <ArrowRight className="h-4 w-4" /></a>
+                  </Button>
+                )}
+                <Button asChild size="lg" className="bg-amber-500 text-slate-900 hover:bg-amber-400">
+                  <Link to="/site/donate"><Heart className="h-4 w-4" /> {t("home.heroCta2")}</Link>
+                </Button>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          {count > 1 && (
+            <div className="mt-10 flex items-center gap-2">
+              {slides.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  aria-label={`Go to slide ${i + 1}`}
+                  className={`h-2.5 rounded-full transition-all ${i === index ? "w-8 bg-emerald-400" : "w-2.5 bg-white/40 hover:bg-white/70"}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-label="Previous slide"
+            className="absolute left-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/25 border border-white/20"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-label="Next slide"
+            className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/25 border border-white/20"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function HomePage() {
   const { money, date } = useOrgConfig();
@@ -95,6 +258,13 @@ export default function HomePage() {
   const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [] } = data;
   const hero = page.hero || {};
 
+  // Hero slides: prefer the CMS slider, else fall back to the single hero
+  // fields so an install with no slides still renders a proper banner.
+  const cmsSlides = (hero.slides || []).filter((s) => s && (s.image || s.heading || s.subheading));
+  const slides = cmsSlides.length
+    ? cmsSlides
+    : [{ image: hero.image, heading: hero.heading, subheading: hero.subheading, ctaLabel: hero.ctaLabel, ctaLink: hero.ctaLink }];
+
   // CMS-controlled impact cards; a safe dictionary fallback keeps the bar
   // populated on a fresh install before the Super Admin edits the counters.
   const impactCards = impactCounters.length
@@ -116,80 +286,59 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* 1. Hero — deep navy → emerald gradient overlay with crisp white text so
-             it reads perfectly in BOTH light and dark mode. */}
-      <section className="relative isolate overflow-hidden bg-slate-900 text-white">
-        {hero.image && (
-          <img src={hero.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
-        <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
-          <div className="max-w-3xl">
-            <Badge className="bg-emerald-600 text-white border-0 mb-4">{org.tagline || "Non-profit • Bangladesh"}</Badge>
-            <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white">
-              {hero.heading || page.title || org.name}
-            </h1>
-            <p className="mt-4 text-base md:text-lg text-slate-200 max-w-2xl">
-              {hero.subheading || org.about}
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="bg-emerald-600 text-white hover:bg-emerald-700">
-                <a href="#programmes">
-                  {t("home.heroCta1")} <ArrowRight className="h-4 w-4" />
-                </a>
-              </Button>
-              <Button asChild size="lg" className="bg-amber-500 text-slate-900 hover:bg-amber-400">
-                <Link to="/site/donate">
-                  <Heart className="h-4 w-4" /> {t("home.heroCta2")}
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 1. Hero banner slider — multiple dynamic CMS slides, auto-rotating. */}
+      <HeroSlider slides={slides} org={org} page={page} t={t} />
 
-      {/* 2. Live Impact Counter Bar — 100% CMS-controlled cards (add / edit /
-             delete / reorder from Super Admin → Website CMS → Impact
-             Counters). Each card is either a live DB count or a custom value. */}
+      {/* 2. Live Impact Counter Bar — 100% CMS-controlled cards with animated
+             count-up. Each card is either a live DB count or a custom value. */}
       <section className="border-b bg-muted/40">
         <div className="mx-auto max-w-7xl px-4 py-10">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             {impactCards.map((c, i) => {
               const Icon = IMPACT_ICON[c.icon] || Building2;
               return (
-                <Card key={c._id || c.label || i} className="p-5">
-                  <Icon className={`h-6 w-6 mb-2 ${IMPACT_ACCENTS[i % IMPACT_ACCENTS.length]}`} />
-                  <div className="text-3xl font-extrabold">
-                    {(Number(c.value) || 0).toLocaleString()}
-                    {c.suffix || ""}
-                  </div>
-                  <div className="text-sm text-muted-foreground mt-0.5">{c.label}</div>
-                </Card>
+                <Reveal key={c._id || c.label || i} delay={i * 0.07}>
+                  <HoverLift>
+                    <Card className="p-5">
+                      <Icon className={`h-6 w-6 mb-2 ${IMPACT_ACCENTS[i % IMPACT_ACCENTS.length]}`} />
+                      <div className="text-3xl font-extrabold">
+                        <CountUp value={c.value} suffix={c.suffix || ""} />
+                      </div>
+                      <div className="text-sm text-muted-foreground mt-0.5">{c.label}</div>
+                    </Card>
+                  </HoverLift>
+                </Reveal>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* 3. Three Core Programmes */}
+      {/* 3. Three Core Programmes — animated cards linking to the 3 landing pages. */}
       <section id="programmes" className="scroll-mt-20">
         <div className="mx-auto max-w-7xl px-4 py-14">
-          <div className="text-center mb-8">
+          <Reveal className="text-center mb-8">
             <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{t("home.programmesSub")}</p>
             <h2 className="text-2xl md:text-3xl font-bold">{t("home.programmes")}</h2>
-          </div>
+          </Reveal>
           <div className="grid gap-5 md:grid-cols-3">
-            {PROGRAMMES.map((p) => (
-              <Card key={p.key} className="flex flex-col p-6 hover:shadow-md transition-shadow">
-                <div className="h-12 w-12 rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-4">
-                  <p.icon className="h-6 w-6" />
-                </div>
-                <h3 className="font-semibold text-lg">{t(p.labelKey)}</h3>
-                <p className="text-sm text-muted-foreground mt-2 flex-1">{programmeDesc(p.key, p.descKey)}</p>
-                <Button asChild className="mt-5 bg-emerald-600 text-white hover:bg-emerald-700">
-                  <Link to={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></Link>
-                </Button>
-              </Card>
+            {PROGRAMMES.map((p, i) => (
+              <Reveal key={p.key} delay={i * 0.08}>
+                <HoverLift className="h-full">
+                  <Card className="flex flex-col p-6 h-full">
+                    <div className="h-12 w-12 rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-4">
+                      <p.icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="font-semibold text-lg">{t(p.labelKey)}</h3>
+                    <p className="text-sm text-muted-foreground mt-2 flex-1">{programmeDesc(p.key, p.descKey)}</p>
+                    <Button asChild className="mt-5 bg-emerald-600 text-white hover:bg-emerald-700">
+                      {p.external
+                        ? <a href={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></a>
+                        : <Link to={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></Link>}
+                    </Button>
+                  </Card>
+                </HoverLift>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -200,60 +349,64 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 py-14">
           <div className="grid lg:grid-cols-2 gap-10">
             {/* Live Notice Board */}
-            <div>
-              <div className="flex items-center gap-2 mb-5">
-                <Megaphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-2xl font-bold">{t("home.noticeBoard")}</h2>
+            <Reveal>
+              <div>
+                <div className="flex items-center gap-2 mb-5">
+                  <Megaphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                  <h2 className="text-2xl font-bold">{t("home.noticeBoard")}</h2>
+                </div>
+                {notices.length === 0 ? (
+                  <Card className="p-6 text-sm text-muted-foreground">{t("home.noticesEmpty")}</Card>
+                ) : (
+                  <Card className="divide-y">
+                    {notices.slice(0, 5).map((n) => (
+                      <div key={n._id} className="flex items-center gap-3 p-4">
+                        <div className="h-9 w-9 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Megaphone className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium truncate">{n.title}</p>
+                          <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
+                        </div>
+                        <Link to={`/site/news/${n.slug}`} className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
+                          View
+                        </Link>
+                      </div>
+                    ))}
+                  </Card>
+                )}
               </div>
-              {notices.length === 0 ? (
-                <Card className="p-6 text-sm text-muted-foreground">{t("home.noticesEmpty")}</Card>
-              ) : (
-                <Card className="divide-y">
-                  {notices.slice(0, 5).map((n) => (
-                    <div key={n._id} className="flex items-center gap-3 p-4">
-                      <div className="h-9 w-9 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <Megaphone className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium truncate">{n.title}</p>
-                        <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
-                      </div>
-                      <Link to={`/site/news/${n.slug}`} className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
-                        View
-                      </Link>
-                    </div>
-                  ))}
-                </Card>
-              )}
-            </div>
+            </Reveal>
 
             {/* News & Events */}
-            <div>
-              <div className="flex items-center gap-2 mb-5">
-                <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-2xl font-bold">{t("home.newsEvents")}</h2>
-              </div>
-              {newsEvents.length === 0 ? (
-                <Card className="p-6 text-sm text-muted-foreground">{t("home.newsEmpty")}</Card>
-              ) : (
-                <div className="space-y-4">
-                  {newsEvents.slice(0, 4).map((n) => (
-                    <Link key={n._id} to={`/site/news/${n.slug}`} className="block">
-                      <Card className="p-4 flex gap-4 hover:shadow-md transition-shadow">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Badge variant="secondary" className="capitalize">{n.category || "news"}</Badge>
-                            <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
-                          </div>
-                          <h3 className="font-medium mt-1 truncate">{n.title}</h3>
-                          {n.excerpt && <p className="text-sm text-muted-foreground line-clamp-2">{n.excerpt}</p>}
-                        </div>
-                      </Card>
-                    </Link>
-                  ))}
+            <Reveal delay={0.1}>
+              <div>
+                <div className="flex items-center gap-2 mb-5">
+                  <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                  <h2 className="text-2xl font-bold">{t("home.newsEvents")}</h2>
                 </div>
-              )}
-            </div>
+                {newsEvents.length === 0 ? (
+                  <Card className="p-6 text-sm text-muted-foreground">{t("home.newsEmpty")}</Card>
+                ) : (
+                  <div className="space-y-4">
+                    {newsEvents.slice(0, 4).map((n) => (
+                      <Link key={n._id} to={`/site/news/${n.slug}`} className="block">
+                        <Card className="p-4 flex gap-4 hover:shadow-md transition-shadow">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="secondary" className="capitalize">{n.category || "news"}</Badge>
+                              <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
+                            </div>
+                            <h3 className="font-medium mt-1 truncate">{n.title}</h3>
+                            {n.excerpt && <p className="text-sm text-muted-foreground line-clamp-2">{n.excerpt}</p>}
+                          </div>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -261,34 +414,40 @@ export default function HomePage() {
       {/* 5. Success Stories — CMS-authored community impact cards. */}
       <section>
         <div className="mx-auto max-w-7xl px-4 py-14">
-          <div className="text-center mb-8">
+          <Reveal className="text-center mb-8">
             <h2 className="text-2xl md:text-3xl font-bold">{t("home.successStories")}</h2>
-          </div>
+          </Reveal>
           {stories.length === 0 ? (
             <Card className="p-6 text-sm text-muted-foreground text-center max-w-2xl mx-auto">{t("home.storiesEmpty")}</Card>
           ) : (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {stories.slice(0, 6).map((s) => (
-                <Card key={s._id} className="p-6 flex flex-col">
-                  <Quote className="h-6 w-6 text-emerald-600/60 mb-3" />
-                  <p className="text-sm text-muted-foreground flex-1">{s.story}</p>
-                  <div className="mt-4 flex items-center gap-2">
-                    <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    <div className="leading-tight">
-                      <div className="text-sm font-semibold">{s.personName || s.title}</div>
-                      {s.title && s.personName && <div className="text-xs text-muted-foreground">{s.title}</div>}
-                    </div>
-                  </div>
-                </Card>
+              {stories.slice(0, 6).map((s, i) => (
+                <Reveal key={s._id} delay={i * 0.06}>
+                  <HoverLift className="h-full">
+                    <Card className="p-6 flex flex-col h-full">
+                      <Quote className="h-6 w-6 text-emerald-600/60 mb-3" />
+                      <p className="text-sm text-muted-foreground flex-1">{s.story}</p>
+                      <div className="mt-4 flex items-center gap-2">
+                        <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <div className="leading-tight">
+                          <div className="text-sm font-semibold">{s.personName || s.title}</div>
+                          {s.title && s.personName && <div className="text-xs text-muted-foreground">{s.title}</div>}
+                        </div>
+                      </div>
+                    </Card>
+                  </HoverLift>
+                </Reveal>
               ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* 6. Remaining CMS sections (mission text, closing CTA, …) */}
-      {sections.map((section) => (
-        <CmsSection key={section.key || section.title} section={section} stats={stats} services={services} news={newsItems} org={org} money={money} date={date} />
+      {/* 6. Remaining CMS sections (chairman message, mission, gallery, blog…) */}
+      {sections.map((section, i) => (
+        <Reveal key={section.key || section.title || i}>
+          <CmsSection section={section} stats={stats} services={services} news={newsItems} org={org} money={money} date={date} />
+        </Reveal>
       ))}
     </div>
   );
@@ -321,6 +480,17 @@ export function cmsLink(link, fallback = "/site") {
   return `/site${l.startsWith("/") ? l : `/${l}`}`;
 }
 
+// Turn a YouTube / Vimeo watch link into an embeddable player URL (else "").
+function embedUrl(url) {
+  const u = String(url || "");
+  const yt = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([\w-]{11})/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
+  const vm = u.match(/vimeo\.com\/(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
+  return "";
+}
+const isVideoLink = (link) => /youtu|vimeo|\.mp4|video|\/videos?\//i.test(String(link || ""));
+
 export function Section({ title, subtitle, muted, action, children }) {
   return (
     <section className={muted ? "bg-muted/40 border-y" : ""}>
@@ -343,6 +513,8 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   // per-type early returns below.
   const toast = useToast();
   const [openArticle, setOpenArticle] = useState(null);
+  const [galleryFilter, setGalleryFilter] = useState("all");
+  const [lightbox, setLightbox] = useState(null);
   const [contact, setContact] = useState({ name: "", phone: "", email: "", message: "" });
   const [contactSaving, setContactSaving] = useState(false);
   const [contactDone, setContactDone] = useState(false);
@@ -373,22 +545,24 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {courses.slice(0, 9).map((c) => (
-              <Card key={c._id} className="p-5 flex flex-col hover:shadow-md transition-shadow">
-                <BookOpen className="h-6 w-6 text-emerald-700 dark:text-emerald-400 mb-3" />
-                <h3 className="font-semibold">{c.title}</h3>
-                <p className="text-xs text-muted-foreground mt-1">{c.code}</p>
-                {c.description && <p className="text-sm text-muted-foreground mt-2 flex-1 line-clamp-3">{c.description}</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {c.durationMonths ? <Badge variant="secondary">{c.durationMonths} months</Badge> : null}
-                  {c.level ? <Badge variant="outline" className="capitalize">{c.level}</Badge> : null}
-                  {feeOf(c, money) ? <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{feeOf(c, money)}</span> : null}
-                </div>
-                <Button asChild size="sm" className="mt-4 w-full">
-                  <Link to={`/site/apply?type=training-enrollment&project=training&courseId=${c._id}`}>
-                    Apply for this course <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </Card>
+              <HoverLift key={c._id} className="h-full">
+                <Card className="p-5 flex flex-col h-full">
+                  <BookOpen className="h-6 w-6 text-emerald-700 dark:text-emerald-400 mb-3" />
+                  <h3 className="font-semibold">{c.title}</h3>
+                  <p className="text-xs text-muted-foreground mt-1">{c.code}</p>
+                  {c.description && <p className="text-sm text-muted-foreground mt-2 flex-1 line-clamp-3">{c.description}</p>}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {c.durationMonths ? <Badge variant="secondary">{c.durationMonths} months</Badge> : null}
+                    {c.level ? <Badge variant="outline" className="capitalize">{c.level}</Badge> : null}
+                    {feeOf(c, money) ? <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{feeOf(c, money)}</span> : null}
+                  </div>
+                  <Button asChild size="sm" className="mt-4 w-full">
+                    <Link to={`/site/admission?courseId=${c._id}`}>
+                      Apply for this course <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </Card>
+              </HoverLift>
             ))}
           </div>
         )}
@@ -405,20 +579,22 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {doctors.slice(0, 8).map((d) => (
-              <Card key={d._id} className="p-5 text-center flex flex-col">
-                <div className="h-14 w-14 rounded-full bg-rose-600/10 text-rose-700 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
-                  <Stethoscope className="h-7 w-7" />
-                </div>
-                <h3 className="font-semibold">{d.name}</h3>
-                <p className="text-sm text-muted-foreground">{d.specialization}</p>
-                {d.qualification && <p className="text-xs text-muted-foreground mt-0.5">{d.qualification}</p>}
-                {d.consultationFee ? <p className="mt-2 text-sm font-medium text-rose-700 dark:text-rose-400">{money ? money(d.consultationFee) : d.consultationFee}</p> : null}
-                <Button asChild size="sm" className="mt-4 w-full">
-                  <Link to={`/site/apply?type=doctor-appointment&project=medical&doctorId=${d._id}`}>
-                    <CalendarClock className="h-4 w-4" /> Book appointment
-                  </Link>
-                </Button>
-              </Card>
+              <HoverLift key={d._id} className="h-full">
+                <Card className="p-5 text-center flex flex-col h-full">
+                  <div className="h-14 w-14 rounded-full bg-rose-600/10 text-rose-700 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
+                    <Stethoscope className="h-7 w-7" />
+                  </div>
+                  <h3 className="font-semibold">{d.name}</h3>
+                  <p className="text-sm text-muted-foreground">{d.specialization}</p>
+                  {d.qualification && <p className="text-xs text-muted-foreground mt-0.5">{d.qualification}</p>}
+                  {d.consultationFee ? <p className="mt-2 text-sm font-medium text-rose-700 dark:text-rose-400">{money ? money(d.consultationFee) : d.consultationFee}</p> : null}
+                  <Button asChild size="sm" className="mt-4 w-full">
+                    <Link to={`/site/apply?type=doctor-appointment&project=medical&doctorId=${d._id}`}>
+                      <CalendarClock className="h-4 w-4" /> Book appointment
+                    </Link>
+                  </Button>
+                </Card>
+              </HoverLift>
             ))}
           </div>
         )}
@@ -451,16 +627,22 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
           {items.map((it, i) => {
             const Icon = PROJECT_ICON[it.icon] || Heart;
             const body = (
-              <Card className="h-full p-5 hover:shadow-md transition-shadow">
-                <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
-                  <Icon className="h-6 w-6" />
-                </div>
-                <h3 className="font-semibold">{it.title}</h3>
-                {it.text && <p className="text-sm text-muted-foreground mt-1">{it.text}</p>}
-                {it.label && <Badge variant="secondary" className="mt-3">{it.label}</Badge>}
-              </Card>
+              <HoverLift className="h-full">
+                <Card className="h-full p-5">
+                  <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
+                    <Icon className="h-6 w-6" />
+                  </div>
+                  <h3 className="font-semibold">{it.title}</h3>
+                  {it.text && <p className="text-sm text-muted-foreground mt-1">{it.text}</p>}
+                  {it.label && <Badge variant="secondary" className="mt-3">{it.label}</Badge>}
+                </Card>
+              </HoverLift>
             );
-            return it.link ? <Link key={i} to={cmsLink(it.link)}>{body}</Link> : <div key={i}>{body}</div>;
+            return it.link
+              ? (isExternalHref(cmsLink(it.link))
+                  ? <a key={i} href={cmsLink(it.link)}>{body}</a>
+                  : <Link key={i} to={cmsLink(it.link)}>{body}</Link>)
+              : <div key={i}>{body}</div>;
           })}
         </div>
       </Section>
@@ -485,7 +667,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {items.map((s, i) => (
               <div key={i} className="text-center">
-                <div className="text-3xl md:text-4xl font-extrabold">{Number(s.value || 0).toLocaleString()}</div>
+                <div className="text-3xl md:text-4xl font-extrabold"><CountUp value={s.value} /></div>
                 <div className="text-sm opacity-85 mt-1">{s.label}</div>
               </div>
             ))}
@@ -504,11 +686,14 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
           {section.subtitle && <p className="opacity-80 mt-2">{section.subtitle}</p>}
           {section.body && <p className="opacity-70 mt-2 max-w-2xl mx-auto">{section.body}</p>}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {buttons.map((b, i) => (
-              <Button key={i} asChild size="lg" className={i === 0 ? "bg-amber-500 hover:bg-amber-400 text-slate-900" : "bg-emerald-600 hover:bg-emerald-700 text-white"}>
-                <Link to={cmsLink(b.link, "/site/donate")}>{b.title}</Link>
-              </Button>
-            ))}
+            {buttons.map((b, i) => {
+              const href = cmsLink(b.link, "/site/donate");
+              return (
+                <Button key={i} asChild size="lg" className={i === 0 ? "bg-amber-500 hover:bg-amber-400 text-slate-900" : "bg-emerald-600 hover:bg-emerald-700 text-white"}>
+                  {isExternalHref(href) ? <a href={href}>{b.title}</a> : <Link to={href}>{b.title}</Link>}
+                </Button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -559,11 +744,13 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
             {highlights.map((it, i) => {
               const Icon = PROJECT_ICON[it.icon] || IMPACT_ICON[it.icon] || Heart;
               return (
-                <Card key={i} className="p-5">
-                  <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3"><Icon className="h-6 w-6" /></div>
-                  <h3 className="font-semibold">{it.title}</h3>
-                  {it.text && <p className="text-sm text-muted-foreground mt-1">{it.text}</p>}
-                </Card>
+                <HoverLift key={i} className="h-full">
+                  <Card className="p-5 h-full">
+                    <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3"><Icon className="h-6 w-6" /></div>
+                    <h3 className="font-semibold">{it.title}</h3>
+                    {it.text && <p className="text-sm text-muted-foreground mt-1">{it.text}</p>}
+                  </Card>
+                </HoverLift>
               );
             })}
           </div>
@@ -572,42 +759,154 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     );
   }
 
-  // Photo & Video Gallery — responsive media grid matching the School gallery.
-  if (section.type === "gallery") {
+  // Chairman & Executive Committee messages — photo, name, designation and the
+  // message itself. Each is a CMS item (Super Admin → Website CMS → section
+  // type "Chairman / leadership message"). 100% editable, instant on save.
+  if (section.type === "leadership") {
     const items = section.items || [];
+    return (
+      <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle}>
+        {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
+        {items.length === 0 ? (
+          <Card className="p-6 text-sm text-muted-foreground">Leadership messages will appear here once added from the CMS.</Card>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {items.map((m, i) => (
+              <HoverLift key={i} className="h-full">
+                <Card className="p-6 h-full flex flex-col">
+                  <Quote className="h-6 w-6 text-emerald-600/60 mb-3" />
+                  <p className="text-sm text-muted-foreground flex-1 whitespace-pre-line italic">{m.text}</p>
+                  <div className="mt-5 flex items-center gap-3">
+                    {m.image ? (
+                      <img src={m.image} alt={m.title} className="h-14 w-14 rounded-full object-cover border" />
+                    ) : (
+                      <div className="h-14 w-14 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Users className="h-6 w-6" /></div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate">{m.title}</div>
+                      {m.label && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">{m.label}</div>}
+                    </div>
+                  </div>
+                </Card>
+              </HoverLift>
+            ))}
+          </div>
+        )}
+      </Section>
+    );
+  }
+
+  // Photo & Video Gallery — filter tabs (All / Photos / Videos) + a smooth
+  // lightbox with framer-motion. Every item is CMS-authored.
+  if (section.type === "gallery") {
+    const all = (section.items || []).map((it) => ({ ...it, _video: isVideoLink(it.link) }));
+    const filtered = galleryFilter === "photos" ? all.filter((i) => !i._video)
+      : galleryFilter === "videos" ? all.filter((i) => i._video)
+      : all;
+    const tabs = [
+      { key: "all", label: "All" },
+      { key: "photos", label: "Photos" },
+      { key: "videos", label: "Videos" },
+    ];
     return (
       <Section title={section.title || "Gallery"} subtitle={section.subtitle}>
         {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
-        {items.length === 0 ? (
+        {all.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">Photos and videos will appear here once added from the CMS.</Card>
         ) : (
-          <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {items.map((it, i) => {
-              const isVideo = /youtu|vimeo|\.mp4|video|\/videos?\//i.test(String(it.link || ""));
-              const inner = (
-                <div className="group relative aspect-video overflow-hidden rounded-xl border bg-muted">
-                  {it.image ? (
-                    <img src={it.image} alt={it.title || ""} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center text-muted-foreground"><Images className="h-8 w-8" /></div>
-                  )}
-                  {isVideo && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/40">
-                      <Play className="h-9 w-9 text-white" />
-                    </div>
-                  )}
-                  {it.title && (
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2">
-                      <span className="text-xs font-medium text-white line-clamp-1">{it.title}</span>
-                    </div>
-                  )}
-                </div>
-              );
-              return it.link
-                ? <a key={i} href={it.link} target="_blank" rel="noreferrer">{inner}</a>
-                : <div key={i}>{inner}</div>;
-            })}
-          </div>
+          <>
+            <div className="flex flex-wrap gap-2 mb-6">
+              {tabs.map((tb) => (
+                <button
+                  key={tb.key}
+                  type="button"
+                  onClick={() => setGalleryFilter(tb.key)}
+                  className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${galleryFilter === tb.key ? "bg-emerald-600 text-white border-emerald-600" : "bg-background text-muted-foreground hover:text-foreground"}`}
+                >
+                  {tb.label}
+                </button>
+              ))}
+            </div>
+            {filtered.length === 0 ? (
+              <Card className="p-6 text-sm text-muted-foreground">No items in this filter yet.</Card>
+            ) : (
+              <motion.div layout className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {filtered.map((it, i) => (
+                  <motion.button
+                    key={`${it.image || it.link || i}-${i}`}
+                    type="button"
+                    layout
+                    onClick={() => setLightbox(it)}
+                    whileHover={{ y: -5 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    whileInView={{ opacity: 1, scale: 1 }}
+                    viewport={{ once: true, margin: "-40px" }}
+                    transition={{ duration: 0.35 }}
+                    className="group relative aspect-video overflow-hidden rounded-xl border bg-muted text-left"
+                  >
+                    {it.image ? (
+                      <img src={it.image} alt={it.title || ""} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center text-muted-foreground"><Images className="h-8 w-8" /></div>
+                    )}
+                    {it._video && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/40">
+                        <Play className="h-9 w-9 text-white" />
+                      </div>
+                    )}
+                    {it.title && (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2">
+                        <span className="text-xs font-medium text-white line-clamp-1">{it.title}</span>
+                      </div>
+                    )}
+                  </motion.button>
+                ))}
+              </motion.div>
+            )}
+
+            {/* Lightbox */}
+            <AnimatePresence>
+              {lightbox && (
+                <motion.div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setLightbox(null)}
+                >
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/25"
+                    onClick={() => setLightbox(null)}
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                  <motion.div
+                    className="w-full max-w-4xl"
+                    initial={{ opacity: 0, scale: 0.94, y: 16 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.25 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {lightbox._video && embedUrl(lightbox.link) ? (
+                      <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+                        <iframe src={embedUrl(lightbox.link)} title={lightbox.title || "Video"} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+                      </div>
+                    ) : lightbox._video && /\.mp4/i.test(lightbox.link || "") ? (
+                      <video src={lightbox.link} controls className="w-full rounded-xl bg-black" />
+                    ) : lightbox.image ? (
+                      <img src={lightbox.image} alt={lightbox.title || ""} className="w-full rounded-xl object-contain max-h-[80vh]" />
+                    ) : (
+                      <a href={lightbox.link} target="_blank" rel="noreferrer" className="block text-center text-white underline">Open media</a>
+                    )}
+                    {lightbox.title && <p className="mt-3 text-center text-sm text-white/90">{lightbox.title}</p>}
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
         )}
       </Section>
     );
@@ -624,25 +923,27 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {articles.slice(0, 6).map((a) => (
-              <Card key={a._id} className="flex flex-col overflow-hidden p-0 hover:shadow-md transition-shadow">
-                <button type="button" onClick={() => setOpenArticle(a)} className="text-left">
-                  {a.image ? (
-                    <img src={a.image} alt={a.title} className="h-44 w-full object-cover" />
-                  ) : (
-                    <div className="h-44 w-full bg-gradient-to-br from-emerald-600/20 to-slate-900/20 flex items-center justify-center"><Newspaper className="h-10 w-10 text-emerald-700 dark:text-emerald-400" /></div>
-                  )}
-                  <div className="p-5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      <span>{fmtDate(a.publishedAt)}</span>
-                      {a.category && <Badge variant="secondary" className="capitalize">{a.category}</Badge>}
+              <HoverLift key={a._id} className="h-full">
+                <Card className="flex flex-col overflow-hidden p-0 h-full">
+                  <button type="button" onClick={() => setOpenArticle(a)} className="text-left">
+                    {a.image ? (
+                      <img src={a.image} alt={a.title} className="h-44 w-full object-cover" />
+                    ) : (
+                      <div className="h-44 w-full bg-gradient-to-br from-emerald-600/20 to-slate-900/20 flex items-center justify-center"><Newspaper className="h-10 w-10 text-emerald-700 dark:text-emerald-400" /></div>
+                    )}
+                    <div className="p-5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        <span>{fmtDate(a.publishedAt)}</span>
+                        {a.category && <Badge variant="secondary" className="capitalize">{a.category}</Badge>}
+                      </div>
+                      <h3 className="font-semibold mt-2 line-clamp-2">{a.title}</h3>
+                      {a.excerpt && <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{a.excerpt}</p>}
+                      <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">Read more <ArrowRight className="h-4 w-4" /></span>
                     </div>
-                    <h3 className="font-semibold mt-2 line-clamp-2">{a.title}</h3>
-                    {a.excerpt && <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{a.excerpt}</p>}
-                    <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">Read more <ArrowRight className="h-4 w-4" /></span>
-                  </div>
-                </button>
-              </Card>
+                  </button>
+                </Card>
+              </HoverLift>
             ))}
           </div>
         )}
@@ -667,20 +968,22 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((d, i) => (
-              <Card key={i} className="p-6 flex flex-col">
-                <div className="flex items-center gap-3">
-                  {d.image ? (
-                    <img src={d.image} alt={d.title} className="h-14 w-14 rounded-full object-cover" />
-                  ) : (
-                    <div className="h-14 w-14 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Heart className="h-6 w-6" /></div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate">{d.title}</div>
-                    {d.label && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">{d.label}</div>}
+              <HoverLift key={i} className="h-full">
+                <Card className="p-6 flex flex-col h-full">
+                  <div className="flex items-center gap-3">
+                    {d.image ? (
+                      <img src={d.image} alt={d.title} className="h-14 w-14 rounded-full object-cover" />
+                    ) : (
+                      <div className="h-14 w-14 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Heart className="h-6 w-6" /></div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate">{d.title}</div>
+                      {d.label && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">{d.label}</div>}
+                    </div>
                   </div>
-                </div>
-                {d.text && <p className="text-sm text-muted-foreground mt-4 flex-1 italic">“{d.text}”</p>}
-              </Card>
+                  {d.text && <p className="text-sm text-muted-foreground mt-4 flex-1 italic">“{d.text}”</p>}
+                </Card>
+              </HoverLift>
             ))}
           </div>
         )}

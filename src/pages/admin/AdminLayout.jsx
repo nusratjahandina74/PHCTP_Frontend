@@ -1,13 +1,15 @@
 import { Outlet, useLocation, Link } from "react-router-dom";
+import { useState } from "react";
 import AdminSidebar from "../../components/layout/AdminSidebar";
 import ErrorBoundary from "../../components/layout/ErrorBoundary";
 import { getUser, getRole } from "../../api/auth"; // getRole ও ইমপোর্ট করা হলো
-import { School } from "lucide-react";
+import { School, Menu } from "lucide-react";
 
 export default function AdminLayout() {
   const location = useLocation();
   const user = getUser();
   const role = getRole(); 
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isSuperAdmin = role === "superAdmin" || role === "superadmin";
   const needsSchoolSetup = 
@@ -18,10 +20,21 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-screen bg-gray-50 dark:bg-gray-950">
-      <AdminSidebar />
-      <main className="flex-1 p-6 md:p-8 space-y-4">
+      <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <main className="flex-1 min-w-0 overflow-x-hidden">
+        <div className="lg:hidden sticky top-0 z-20 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-semibold text-gray-900 dark:text-white">GFMSC Admin</span>
+        </div>
+        <div className="p-6 md:p-8 space-y-4">
         {needsSchoolSetup && (
-          <div className="p-4 rounded-lg border bg-yellow-50 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800 flex items-center justify-between gap-3">
+          <div className="p-4 rounded-lg border bg-yellow-50 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-3">
               <School className="h-5 w-5 mt-0.5 shrink-0" />
               <p className="text-sm">
@@ -31,7 +44,7 @@ export default function AdminLayout() {
             </div>
             <Link
               to="/admin/school-settings"
-              className="shrink-0 bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-bold px-4 py-2 rounded-lg shadow-md transition-all"
+              className="shrink-0 self-start sm:self-auto bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-bold px-4 py-2 rounded-lg shadow-md transition-all"
             >
               Set up now
             </Link>
@@ -40,6 +53,7 @@ export default function AdminLayout() {
         <ErrorBoundary key={location.pathname}>
           <Outlet />
         </ErrorBoundary>
+        </div>
       </main>
     </div>
   );

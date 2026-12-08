@@ -52,6 +52,7 @@ const SECTION_TYPES = [
   { value: "cta", label: "Call to action" },
   { value: "gallery", label: "Gallery (photos / video)" },
   { value: "blog", label: "Blog & News" },
+  { value: "leadership", label: "Chairman / leadership message" },
   { value: "testimonials", label: "Donors & testimonials" },
   { value: "contact", label: "Contact + WhatsApp" },
   { value: "faq", label: "FAQ" },
@@ -68,6 +69,7 @@ const ITEM_FIELDS = {
   cta: ["title", "link"],
   gallery: ["image", "title", "link"],
   blog: [],
+  leadership: ["image", "title", "label", "text"],
   testimonials: ["image", "title", "label", "text"],
   contact: [],
   faq: ["title", "text"],
@@ -95,6 +97,7 @@ const RESOURCES = {
       { name: "hero.heading", label: "Hero heading", span: 2 },
       { name: "hero.subheading", label: "Hero subheading", type: "textarea", span: 2 },
       { name: "hero.image", label: "Hero banner image", type: "image", span: 2, hint: "Optional background image shown behind the hero text." },
+      { name: "hero.slides", label: "Hero slides (banner slider)", type: "slides", span: 2, hint: "Add multiple slides for the auto-rotating hero banner — each with its own image, heading and button. Leave empty to use the single hero fields above." },
       { name: "hero.ctaLabel", label: "Hero button label" },
       { name: "hero.ctaLink", label: "Hero button link" },
       { name: "sections", label: "Page sections", type: "sections", span: 2, hint: "Add, edit, reorder or remove every block on this landing page." },
@@ -334,6 +337,51 @@ function SectionsEditor({ value, onChange }) {
 }
 
 // ---------------------------------------------------------------------------
+// Hero banner slider editor — an ordered list of slides (image + heading +
+// subheading + button). When it has at least one slide the public hero rotates
+// through them automatically; empty means the single hero fields are used.
+// ---------------------------------------------------------------------------
+function SlidesEditor({ value, onChange }) {
+  const slides = Array.isArray(value) ? value : [];
+  const set = (i, key, v) => onChange(slides.map((s, j) => (j === i ? { ...s, [key]: v } : s)));
+  const add = () => onChange([...slides, { image: "", heading: "", subheading: "", ctaLabel: "", ctaLink: "" }]);
+  const remove = (i) => onChange(slides.filter((_, j) => j !== i));
+  const move = (i, dir) => {
+    const j = i + dir;
+    if (j < 0 || j >= slides.length) return;
+    const next = [...slides];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+
+  return (
+    <div className="space-y-3">
+      {slides.length === 0 && <p className="text-sm text-muted-foreground">No slides yet — the single hero fields above will be shown. Add a slide to turn on the hero slider.</p>}
+      {slides.map((s, i) => (
+        <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Slide {i + 1}</span>
+            <div className="flex gap-1">
+              <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => move(i, -1)} title="Move up"><ArrowUp className="h-4 w-4" /></Button>
+              <Button type="button" variant="ghost" size="icon" disabled={i === slides.length - 1} onClick={() => move(i, 1)} title="Move down"><ArrowDown className="h-4 w-4" /></Button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => remove(i)} title="Remove slide"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            </div>
+          </div>
+          <FormField label="Slide image"><ImageUploader value={s.image || ""} onChange={(url) => set(i, "image", url)} folder="landing" label="slide image" /></FormField>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <FormField label="Heading" className="sm:col-span-2"><Input value={s.heading || ""} onChange={(e) => set(i, "heading", e.target.value)} /></FormField>
+            <FormField label="Subheading" className="sm:col-span-2"><Textarea rows={2} value={s.subheading || ""} onChange={(e) => set(i, "subheading", e.target.value)} /></FormField>
+            <FormField label="Button label"><Input value={s.ctaLabel || ""} onChange={(e) => set(i, "ctaLabel", e.target.value)} /></FormField>
+            <FormField label="Button link"><Input value={s.ctaLink || ""} onChange={(e) => set(i, "ctaLink", e.target.value)} /></FormField>
+          </div>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={add}><Plus className="h-4 w-4" /> Add slide</Button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Footer & Contact editor. The public website's footer, contact details and
 // WhatsApp number live on the organization profile (org.footer / org.whatsapp
 // …). It is exposed here, inside the Website CMS, so the whole landing page —
@@ -496,7 +544,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const openCreate = () => {
     const blank = {};
     config.fields.forEach((f) => {
-      blank[f.name] = f.type === "checkbox" ? true : f.type === "number" ? 0 : (f.type === "sections" || f.type === "multiselect") ? [] : "";
+      blank[f.name] = f.type === "checkbox" ? true : f.type === "number" ? 0 : (f.type === "sections" || f.type === "slides" || f.type === "multiselect") ? [] : "";
     });
     setForm(blank);
     setEditing(null);
@@ -508,7 +556,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     config.fields.forEach((f) => {
       const v = getPath(row, f.name);
       if (f.type === "json") filled[f.name] = v ? JSON.stringify(v, null, 2) : "";
-      else if (f.type === "sections") filled[f.name] = Array.isArray(v) ? clone(v) : [];
+      else if (f.type === "sections" || f.type === "slides") filled[f.name] = Array.isArray(v) ? clone(v) : [];
       else if (f.type === "multiselect") filled[f.name] = Array.isArray(v) ? [...v] : [];
       else if (f.type === "checkbox") filled[f.name] = v !== false;
       else filled[f.name] = v ?? "";
@@ -528,7 +576,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
           try { value = JSON.parse(value); }
           catch { toast.error(`"${f.label}" must be valid JSON.`); return; }
         } else value = [];
-      } else if (f.type === "sections") {
+      } else if (f.type === "sections" || f.type === "slides") {
         value = Array.isArray(value) ? value : [];
       }
       payload = setPath(payload, f.name, value);
@@ -618,6 +666,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
                 <Textarea value={form[f.name] ?? ""} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} rows={4} />
               ) : f.type === "sections" ? (
                 <SectionsEditor value={form[f.name]} onChange={(v) => setForm({ ...form, [f.name]: v })} />
+              ) : f.type === "slides" ? (
+                <SlidesEditor value={form[f.name]} onChange={(v) => setForm({ ...form, [f.name]: v })} />
               ) : f.type === "image" ? (
                 <ImageUploader value={form[f.name] ?? ""} onChange={(url) => setForm({ ...form, [f.name]: url })} folder="landing" label={f.label} />
               ) : f.type === "json" ? (

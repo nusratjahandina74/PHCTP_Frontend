@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Award, Plus, QrCode, ExternalLink } from "lucide-react";
+import { Award, Plus, QrCode, ExternalLink, Printer } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {
   PageHeader, SectionCard, DataTable, Pagination, SearchBar, FormField, Modal,
   StatusBadge, Select, useToast,
 } from "../../components/common.jsx";
+import { CertificatePrint } from "../../components/PrintCards.jsx";
+import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { api } from "../../api/crud.js";
 
 // Certificate issuance with a QR-code generator. The QR encodes the public
@@ -15,6 +17,7 @@ import { api } from "../../api/crud.js";
 
 export default function CertificatesPage() {
   const toast = useToast();
+  const { org } = useOrgConfig();
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1, total: 0 });
   const [page, setPage] = useState(1);
@@ -27,6 +30,7 @@ export default function CertificatesPage() {
   const [form, setForm] = useState({ traineeId: "", batchId: "" });
   const [saving, setSaving] = useState(false);
   const [qr, setQr] = useState(null);
+  const [printCert, setPrintCert] = useState(null);
 
   useEffect(() => {
     api.training.trainees.list({ limit: 200 }).then((r) => setTrainees(r.items || [])).catch(() => {});
@@ -85,7 +89,10 @@ export default function CertificatesPage() {
     {
       key: "actions", header: "", className: "text-right",
       render: (r) => (
-        <Button variant="ghost" size="sm" onClick={() => showQr(r)}><QrCode className="h-4 w-4" /> QR</Button>
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="sm" onClick={() => showQr(r)}><QrCode className="h-4 w-4" /> QR</Button>
+          <Button variant="ghost" size="sm" onClick={() => setPrintCert(r)}><Printer className="h-4 w-4" /> Print</Button>
+        </div>
       ),
     },
   ];
@@ -136,6 +143,25 @@ export default function CertificatesPage() {
             </Select>
           </FormField>
         </form>
+      </Modal>
+
+      {/* Print modal — 1-click A4 certificate */}
+      <Modal
+        open={!!printCert}
+        onClose={() => setPrintCert(null)}
+        title="Certificate preview"
+        description="Use the Print button to print the A4 certificate."
+        size="xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPrintCert(null)}>Close</Button>
+            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</Button>
+          </>
+        }
+      >
+        <div className="overflow-visible">
+          <CertificatePrint certificate={printCert} org={org} />
+        </div>
       </Modal>
 
       {/* QR modal */}

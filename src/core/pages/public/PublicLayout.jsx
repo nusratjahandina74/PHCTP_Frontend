@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  Menu, X, Phone, Mail, MapPin, LogIn, Facebook, Youtube, Twitter, Linkedin, Globe, ChevronDown,
+  Menu, X, Phone, Mail, MapPin, LogIn, Facebook, Youtube, Twitter, Linkedin, Globe, ChevronDown, MessageCircle,
 } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import ThemeToggle from "../../../components/ThemeToggle";
@@ -99,8 +100,10 @@ export default function PublicLayout() {
     [org.socialLinks?.linkedin, Linkedin],
   ].filter(([url]) => url);
 
+  const waNumber = String(org.whatsapp || org.hotline || org.phone || "").replace(/[^\d]/g, "");
+
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-background text-foreground">
       {/* Contact strip (Deep Navy) */}
       <div className="hidden md:block bg-slate-950 text-slate-300 text-xs">
         <div className="mx-auto max-w-7xl px-4 h-9 flex items-center gap-4">
@@ -281,6 +284,25 @@ export default function PublicLayout() {
           </div>
         </div>
       </footer>
+
+      {/* Floating green WhatsApp button — CMS-controlled number, site-wide. */}
+      {waNumber && (
+        <motion.a
+          href={`https://wa.me/${waNumber}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Chat on WhatsApp"
+          className="fixed bottom-5 right-5 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-600/40 hover:bg-emerald-600"
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.4 }}
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.95 }}
+        >
+          <span className="absolute inset-0 rounded-full bg-emerald-500 opacity-30 animate-ping" />
+          <MessageCircle className="relative h-7 w-7" />
+        </motion.a>
+      )}
     </div>
   );
 }

@@ -97,6 +97,7 @@ import { NewsPage as PublicNewsPage, NewsDetailPage as PublicNewsDetailPage } fr
 import PublicContactPage from "./core/pages/public/ContactPage.jsx";
 import PublicTransparencyPage from "./core/pages/public/TransparencyPage.jsx";
 import PublicApplyPage from "./core/pages/public/ApplyPage.jsx";
+import AdmissionFormPage from "./core/pages/public/AdmissionFormPage.jsx";
 import { VerifyLandingPage, VerifyCertificatePage, VerifyHealthCardPage } from "./core/pages/public/VerifyPage.jsx";
 import CoreBranchesPage from "./core/pages/core/BranchesPage.jsx";
 import CoreIdentitiesPage from "./core/pages/core/IdentitiesPage.jsx";
@@ -899,6 +900,7 @@ export default function App() {
             <Route path="contact" element={<PublicContactPage />} />
             <Route path="transparency" element={<PublicTransparencyPage />} />
             <Route path="apply" element={<PublicApplyPage />} />
+            <Route path="admission" element={<AdmissionFormPage />} />
             <Route path="verify" element={<VerifyLandingPage />} />
           </Route>
           {/* Standalone QR targets — scannable without login, no site chrome. */}
