@@ -125,13 +125,14 @@ export default function PublicLayout() {
       <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-white/10">
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
-              {org.shortName?.slice(0, 2) || "GB"}
-            </div>
-            <div className="leading-tight min-w-0">
-              <div className="font-bold truncate text-white">{org.shortName || "GBSKS"}</div>
-              <div className="text-[11px] text-slate-300 truncate max-w-[14rem]">{org.name}</div>
-            </div>
+            {org.logoUrl ? (
+              <img src={org.logoUrl} alt={org.shortName || "PHCTP"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+            ) : (
+              <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+                {org.shortName?.slice(0, 2) || "PH"}
+              </div>
+            )}
+            <div className="font-bold truncate text-white">{org.shortName || "PHCTP"}</div>
           </Link>
 
           {/* Center links */}
@@ -182,7 +183,7 @@ export default function PublicLayout() {
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="absolute right-0 inset-y-0 w-72 bg-background text-foreground border-l p-4 flex flex-col overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <span className="font-bold">{org.shortName || "GBSKS"}</span>
+              <span className="font-bold">{org.shortName || "PHCTP"}</span>
               <button onClick={() => setOpen(false)} aria-label="Close" className="rounded-md p-1 text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"><X className="h-5 w-5" /></button>
             </div>
             <NavLink to="/site" end className={mobileCls}>{t("nav.home")}</NavLink>
@@ -222,10 +223,14 @@ export default function PublicLayout() {
         <div className="mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4">
           <div className="md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">
-                {org.shortName?.slice(0, 2) || "GB"}
-              </div>
-              <span className="font-bold text-white">{org.shortName || "GBSKS"}</span>
+              {org.logoUrl ? (
+                <img src={org.logoUrl} alt={org.shortName || "PHCTP"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+                  {org.shortName?.slice(0, 2) || "PH"}
+                </div>
+              )}
+              <span className="font-bold text-white">{org.shortName || "PHCTP"}</span>
             </div>
             {footerAbout && <p className="text-sm leading-relaxed">{footerAbout}</p>}
             {org.registrationNo && <p className="text-xs mt-3 text-slate-400">Reg. No: {org.registrationNo}</p>}

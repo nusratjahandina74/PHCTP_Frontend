@@ -151,7 +151,7 @@ export default function AdminSidebar({ open = false, onClose = () => {} }) {
         <div className="flex items-center gap-3">
           <img
             src="/assets/logo.png"
-            className="h-10 w-10 object-contain"
+            className="h-10 w-10 rounded-full object-cover overflow-hidden"
             alt="GFMSC Logo"
           />
           <div>
