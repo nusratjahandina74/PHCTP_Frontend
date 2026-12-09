@@ -29,8 +29,18 @@ const PROJECT_LABEL_KEY = { school: "prog.school", training: "prog.training", me
 // that app's root, which redirects to its dedicated landing page.
 const PROJECT_PATH = { school: "/", training: "/", medical: "/" };
 
+// This app's own brand identity. It lives in the Training (PHCTP) front-end and
+// must NEVER inherit org.shortName from the shared Core database (which returns
+// "GBSKS" and would overwrite the PHCTP brand title in the navbar/footer).
+const BRAND_TITLE = "PHCTP";
+const BRAND_INITIALS = "PH";
+
 export default function PublicLayout() {
   const { org, phone: fmtPhone } = useOrgConfig();
+  // CMS brand title wins when explicitly set; otherwise the local PHCTP brand.
+  // org.shortName is deliberately NOT used here (it resolves to "GBSKS").
+  const brandTitle = org?.cms?.brandTitle || BRAND_TITLE;
+  const brandInitials = BRAND_INITIALS;
   const { t } = useLang();
   const [projects, setProjects] = useState([]);
   const [open, setOpen] = useState(false);
@@ -126,13 +136,13 @@ export default function PublicLayout() {
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
             {org.logoUrl ? (
-              <img src={org.logoUrl} alt={org.shortName || "PHCTP"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+              <img src={org.logoUrl} alt={brandTitle} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
             ) : (
               <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
-                {org.shortName?.slice(0, 2) || "PH"}
+                {brandInitials}
               </div>
             )}
-            <div className="font-bold truncate text-white">{org.shortName || "PHCTP"}</div>
+            <div className="font-bold truncate text-white">{brandTitle}</div>
           </Link>
 
           {/* Center links */}
@@ -183,7 +193,7 @@ export default function PublicLayout() {
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="absolute right-0 inset-y-0 w-72 bg-background text-foreground border-l p-4 flex flex-col overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <span className="font-bold">{org.shortName || "PHCTP"}</span>
+              <span className="font-bold">{brandTitle}</span>
               <button onClick={() => setOpen(false)} aria-label="Close" className="rounded-md p-1 text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"><X className="h-5 w-5" /></button>
             </div>
             <NavLink to="/site" end className={mobileCls}>{t("nav.home")}</NavLink>
@@ -224,13 +234,13 @@ export default function PublicLayout() {
           <div className="md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
               {org.logoUrl ? (
-                <img src={org.logoUrl} alt={org.shortName || "PHCTP"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+                <img src={org.logoUrl} alt={brandTitle} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
               ) : (
                 <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
-                  {org.shortName?.slice(0, 2) || "PH"}
+                  {brandInitials}
                 </div>
               )}
-              <span className="font-bold text-white">{org.shortName || "PHCTP"}</span>
+              <span className="font-bold text-white">{brandTitle}</span>
             </div>
             {footerAbout && <p className="text-sm leading-relaxed">{footerAbout}</p>}
             {org.registrationNo && <p className="text-xs mt-3 text-slate-400">Reg. No: {org.registrationNo}</p>}
