@@ -95,6 +95,8 @@ import PublicDoctorsPage from "./core/pages/public/DoctorsPage.jsx";
 import PublicDonatePage from "./core/pages/public/DonatePage.jsx";
 import { NewsPage as PublicNewsPage, NewsDetailPage as PublicNewsDetailPage } from "./core/pages/public/NewsPage.jsx";
 import PublicContactPage from "./core/pages/public/ContactPage.jsx";
+import PublicAboutPage from "./core/pages/public/AboutPage.jsx";
+import PublicGalleryPage from "./core/pages/public/GalleryPage.jsx";
 import PublicTransparencyPage from "./core/pages/public/TransparencyPage.jsx";
 import PublicApplyPage from "./core/pages/public/ApplyPage.jsx";
 import AdmissionFormPage from "./core/pages/public/AdmissionFormPage.jsx";
@@ -898,6 +900,8 @@ export default function App() {
             <Route path="news" element={<PublicNewsPage />} />
             <Route path="news/:slug" element={<PublicNewsDetailPage />} />
             <Route path="contact" element={<PublicContactPage />} />
+            <Route path="about" element={<PublicAboutPage />} />
+            <Route path="gallery" element={<PublicGalleryPage />} />
             <Route path="transparency" element={<PublicTransparencyPage />} />
             <Route path="apply" element={<PublicApplyPage />} />
             <Route path="admission" element={<AdmissionFormPage />} />

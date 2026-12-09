@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Phone, Mail, MapPin, Send, CheckCircle2 } from "lucide-react";
+import { Phone, PhoneCall, Mail, MapPin, Send, CheckCircle2, Globe, MessageCircle, Building2, Clock, Navigation } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
@@ -8,13 +8,30 @@ import pub from "../../api/publicApi.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 
 // ---------------------------------------------------------------------------
-// Contact page — org contact details + a public message form.
+// Contact page — the org's live contact details (Address, Phone, Email,
+// WhatsApp, Hotline, Website, Map link, Office hours — all synced from the CMS
+// "Contact Page" tab) rendered as styled contact cards, alongside a message
+// form and branch finder.
 // ---------------------------------------------------------------------------
 
 const empty = { name: "", email: "", phone: "", subject: "", message: "", branchId: "" };
 
+// Normalize any stored phone shape to a wa.me international link. Bangladesh
+// numbers (10 digits / leading 0) are promoted to the 880 country code.
+const digits = (value) => String(value || "").replace(/[^\d]/g, "");
+const waHref = (value) => {
+  const d = digits(value);
+  if (!d) return "";
+  if (d.startsWith("880")) return `https://wa.me/${d}`;
+  if (d.startsWith("0")) return `https://wa.me/880${d.slice(1)}`;
+  if (d.length === 10) return `https://wa.me/880${d}`;
+  return `https://wa.me/${d}`;
+};
+
 export default function ContactPage() {
-  const { org, phone: fmtPhone } = useOrgConfig();
+  const { org: orgCtx, phone: fmtPhone } = useOrgConfig();
+  // The org profile may be empty/null on a cold load — never let it crash.
+  const org = orgCtx || {};
   const toast = useToast();
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,22 +64,64 @@ export default function ContactPage() {
 
   if (loading) return <Loading label="Loading contact details…" />;
 
+  // Build the contact cards from the CMS org profile. Anything the Super Admin
+  // leaves blank is simply not shown, so the page always mirrors the CMS.
+  const wa = waHref(org.whatsapp || org.hotline || org.phone);
+  const cards = [
+    org.address && { key: "address", icon: MapPin, label: "Address", value: org.address },
+    org.phone && { key: "phone", icon: Phone, label: "Phone", value: fmtPhone(org.phone), href: `tel:${digits(org.phone)}` },
+    org.hotline && { key: "hotline", icon: PhoneCall, label: "Hotline", value: org.hotline, href: `tel:${digits(org.hotline)}` },
+    org.email && { key: "email", icon: Mail, label: "Email", value: org.email, href: `mailto:${org.email}` },
+    (org.whatsapp || org.hotline) && { key: "whatsapp", icon: MessageCircle, label: "WhatsApp", value: org.whatsapp || org.hotline, href: wa },
+    org.website && { key: "website", icon: Globe, label: "Website", value: org.website, href: /^https?:/i.test(org.website) ? org.website : `https://${org.website}` },
+    org.officeHours && { key: "hours", icon: Clock, label: "Office hours", value: org.officeHours },
+    org.mapLink && { key: "map", icon: Navigation, label: "Location", value: "Open in Google Maps", href: /^https?:/i.test(org.mapLink) ? org.mapLink : `https://${org.mapLink}` },
+  ].filter(Boolean);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-12">
-      <div className="mb-8">
+      <div className="mb-8 text-center">
         <h1 className="text-3xl font-bold">Contact Us</h1>
         <p className="text-muted-foreground mt-1">We'd love to hear from you — reach us or drop a message below.</p>
       </div>
 
+      {/* Contact detail cards — always in sync with the CMS Contact Page tab. */}
+      {cards.length > 0 && (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-10">
+          {cards.map((c) => {
+            const body = (
+              <Card className="p-5 h-full flex items-start gap-4">
+                <div className="h-11 w-11 shrink-0 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                  <c.icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+                  <div className="font-medium break-words mt-0.5">{c.value}</div>
+                </div>
+              </Card>
+            );
+            return c.href
+              ? <a key={c.key} href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="block hover:opacity-95">{body}</a>
+              : <div key={c.key}>{body}</div>;
+          })}
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-3 gap-8">
         <div className="space-y-4">
           <Card className="p-5">
-            <h3 className="font-semibold mb-3">{org.name}</h3>
-            <ul className="space-y-3 text-sm text-muted-foreground">
-              {org.address && <li className="flex items-start gap-2"><MapPin className="h-4 w-4 mt-0.5 shrink-0" /> {org.address}</li>}
-              {org.phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4" /> {fmtPhone(org.phone)}</li>}
-              {org.email && <li className="flex items-center gap-2"><Mail className="h-4 w-4" /> {org.email}</li>}
-            </ul>
+            <h3 className="font-semibold mb-3 flex items-center gap-2"><Building2 className="h-4 w-4 text-emerald-600" /> {org.name || "Head Office"}</h3>
+            <p className="text-sm text-muted-foreground">Our head office is ready to help with any question about our schools, training centre, or health care programme.</p>
+            {wa && (
+              <a
+                href={wa}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
+              </a>
+            )}
           </Card>
           <Card className="p-5">
             <h3 className="font-semibold mb-2">Branches</h3>

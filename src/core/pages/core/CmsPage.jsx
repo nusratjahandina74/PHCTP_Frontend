@@ -81,6 +81,10 @@ const ITEM_LABELS = {
   link: "Link / video URL", image: "Image",
 };
 
+// Caps enforced by the CMS (matching the public renderers).
+const HERO_MAX_SLIDES = 5;       // hero background images
+const ABOUT_MAX_IMAGES = 10;     // About slider images
+
 const RESOURCES = {
   pages: {
     label: "Pages", resource: () => api.cmsPages, searchable: true, searchKey: "title",
@@ -97,7 +101,7 @@ const RESOURCES = {
       { name: "hero.heading", label: "Hero heading", span: 2 },
       { name: "hero.subheading", label: "Hero subheading", type: "textarea", span: 2 },
       { name: "hero.image", label: "Hero banner image", type: "image", span: 2, hint: "Optional background image shown behind the hero text." },
-      { name: "hero.slides", label: "Hero slides (banner slider)", type: "slides", span: 2, hint: "Add multiple slides for the auto-rotating hero banner — each with its own image, heading and button. Leave empty to use the single hero fields above." },
+      { name: "hero.slides", label: "Hero slides (banner slider)", type: "slides", span: 2, hint: "Add up to 5 background images for the auto-rotating hero banner — each with its own image, heading and button. Leave empty to use the single hero fields above." },
       { name: "hero.ctaLabel", label: "Hero button label" },
       { name: "hero.ctaLink", label: "Hero button link" },
       { name: "sections", label: "Page sections", type: "sections", span: 2, hint: "Add, edit, reorder or remove every block on this landing page." },
@@ -198,10 +202,31 @@ const RESOURCES = {
       { name: "isActive", label: "Active", type: "checkbox" },
     ],
   },
+  gallery: {
+    label: "Gallery", resource: () => api.cmsGallery, searchable: true,
+    columns: [
+      { key: "image", header: "Photo", render: (r) => (r.image ? <img src={r.image} alt="" className="h-10 w-16 rounded object-cover border" /> : <span className="text-xs text-muted-foreground">No image</span>) },
+      { key: "title", header: "Heading", render: (r) => <span className="font-medium">{r.title}</span> },
+      { key: "text", header: "Paragraph", render: (r) => <span className="text-muted-foreground line-clamp-2">{r.text}</span> },
+      { key: "isActive", header: "Status", render: (r) => <StatusBadge status={r.isActive === false ? "inactive" : "active"} /> },
+    ],
+    fields: [
+      { name: "image", label: "Photo", type: "image", span: 2, hint: "Uploaded to Cloudinary — shown on the gallery card and in the lightbox preview." },
+      { name: "title", label: "Heading", required: true, span: 2 },
+      { name: "text", label: "Paragraph", type: "textarea", span: 2 },
+      { name: "order", label: "Order", type: "number" },
+      { name: "isActive", label: "Active", type: "checkbox" },
+    ],
+  },
 };
 
-const TABS = [...Object.keys(RESOURCES), "footercontact"];
-const TAB_LABELS = { ...Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, v.label])), footercontact: "Footer & Contact" };
+const TABS = [...Object.keys(RESOURCES), "aboutslider", "contactpage", "footer"];
+const TAB_LABELS = {
+  ...Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, v.label])),
+  aboutslider: "About & Slider",
+  contactpage: "Contact Page",
+  footer: "Footer",
+};
 
 const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const setPath = (obj, path, value) => {
@@ -344,7 +369,7 @@ function SectionsEditor({ value, onChange }) {
 function SlidesEditor({ value, onChange }) {
   const slides = Array.isArray(value) ? value : [];
   const set = (i, key, v) => onChange(slides.map((s, j) => (j === i ? { ...s, [key]: v } : s)));
-  const add = () => onChange([...slides, { image: "", heading: "", subheading: "", ctaLabel: "", ctaLink: "" }]);
+  const add = () => { if (slides.length >= HERO_MAX_SLIDES) return; onChange([...slides, { image: "", heading: "", subheading: "", ctaLabel: "", ctaLink: "" }]); };
   const remove = (i) => onChange(slides.filter((_, j) => j !== i));
   const move = (i, dir) => {
     const j = i + dir;
@@ -376,44 +401,116 @@ function SlidesEditor({ value, onChange }) {
           </div>
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" onClick={add}><Plus className="h-4 w-4" /> Add slide</Button>
+      <Button type="button" variant="outline" size="sm" onClick={add} disabled={slides.length >= HERO_MAX_SLIDES}>
+        <Plus className="h-4 w-4" /> Add slide {slides.length >= HERO_MAX_SLIDES ? `(max ${HERO_MAX_SLIDES})` : ""}
+      </Button>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Footer & Contact editor. The public website's footer, contact details and
-// WhatsApp number live on the organization profile (org.footer / org.whatsapp
-// …). It is exposed here, inside the Website CMS, so the whole landing page —
-// including its footer and contact block — can be edited from one place.
+// Contact Page editor. The contact details shown as cards on /site/contact (and
+// the footer's contact column) — address, phone, email, WhatsApp (auto
+// normalized to the 880… shape), hotline, website, map link and office hours.
+// Stored on the organization profile.
 // ---------------------------------------------------------------------------
-const ORG_EMPTY = {
+const CONTACT_EMPTY = {
   address: "", phone: "", email: "", website: "", whatsapp: "", hotline: "",
-  footer: { aboutText: "", copyright: "", showSocial: true, quickLinks: [] },
+  mapLink: "", officeHours: "",
 };
 
-function FooterContactEditor() {
+function ContactPageEditor() {
   const toast = useToast();
-  const [form, setForm] = useState(ORG_EMPTY);
+  const [form, setForm] = useState(CONTACT_EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.organization.get()
       .then((res) => {
-        const o = res.organization || {};
+        const o = res?.organization || {};
         setForm({
           address: o.address || "", phone: o.phone || "", email: o.email || "",
           website: o.website || "", whatsapp: o.whatsapp || "", hotline: o.hotline || "",
-          footer: { ...ORG_EMPTY.footer, ...(o.footer || {}), quickLinks: o.footer?.quickLinks || [] },
+          mapLink: o.mapLink || "", officeHours: o.officeHours || "",
         });
       })
-      .catch(() => toast.error("Could not load the footer & contact details."))
+      .catch(() => toast.error("Could not load the contact details."))
       .finally(() => setLoading(false));
   }, []);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      // Normalize the WhatsApp number to the 880 international shape so the
+      // public wa.me link always resolves (Bangladesh country code).
+      const wa = String(form.whatsapp || "").replace(/[^\d]/g, "");
+      const whatsapp = wa.startsWith("880") ? wa : wa.startsWith("0") ? `880${wa.slice(1)}` : wa.length === 10 ? `880${wa}` : wa;
+      await api.organization.update({ ...form, whatsapp });
+      set("whatsapp", whatsapp);
+      toast.success("Contact details saved — the public contact page updates immediately.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not save the contact details.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Loading label="Loading contact details…" />;
+
+  return (
+    <SectionCard
+      title="Contact Page"
+      description="The contact cards shown on /site/contact and the footer's contact column — saved to the organization profile."
+      actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
+    >
+      <div className="grid sm:grid-cols-2 gap-4">
+        <FormField label="Office address" className="sm:col-span-2"><Input value={form.address} onChange={(e) => set("address", e.target.value)} /></FormField>
+        <FormField label="Phone"><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></FormField>
+        <FormField label="Email"><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></FormField>
+        <FormField label="WhatsApp number" hint="Any format is accepted — it is normalized to 880XXXXXXXXXX for the wa.me link."><Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="8801712345678" /></FormField>
+        <FormField label="Hotline"><Input value={form.hotline} onChange={(e) => set("hotline", e.target.value)} /></FormField>
+        <FormField label="Website"><Input value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://gbsks.org" /></FormField>
+        <FormField label="Map link" hint="Google Maps embed / share URL."><Input value={form.mapLink} onChange={(e) => set("mapLink", e.target.value)} placeholder="https://maps.google.com/…" /></FormField>
+        <FormField label="Office hours" className="sm:col-span-2"><Input value={form.officeHours} onChange={(e) => set("officeHours", e.target.value)} placeholder="Sat–Thu, 9:00 AM – 5:00 PM" /></FormField>
+      </div>
+    </SectionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Footer editor. The public footer's about text, quick links, social media
+// links and copyright — all data on the organization profile (org.footer /
+// org.socialLinks).
+// ---------------------------------------------------------------------------
+const FOOTER_EMPTY = {
+  footer: { aboutText: "", copyright: "", showSocial: true, quickLinks: [] },
+  socialLinks: { facebook: "", youtube: "", twitter: "", linkedin: "" },
+};
+
+function FooterEditor() {
+  const toast = useToast();
+  const [form, setForm] = useState(FOOTER_EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.organization.get()
+      .then((res) => {
+        const o = res?.organization || {};
+        setForm({
+          footer: { ...FOOTER_EMPTY.footer, ...(o.footer || {}), quickLinks: o.footer?.quickLinks || [] },
+          socialLinks: { ...FOOTER_EMPTY.socialLinks, ...(o.socialLinks || {}) },
+        });
+      })
+      .catch(() => toast.error("Could not load the footer details."))
+      .finally(() => setLoading(false));
+  }, []);
+
   const setFooter = (k, v) => setForm((f) => ({ ...f, footer: { ...f.footer, [k]: v } }));
+  const setSocial = (k, v) => setForm((f) => ({ ...f, socialLinks: { ...f.socialLinks, [k]: v } }));
   const setQuickLink = (i, k, v) => setForm((f) => ({ ...f, footer: { ...f.footer, quickLinks: f.footer.quickLinks.map((l, j) => (j === i ? { ...l, [k]: v } : l)) } }));
   const addQuickLink = () => setForm((f) => ({ ...f, footer: { ...f.footer, quickLinks: [...f.footer.quickLinks, { label: "", link: "" }] } }));
   const removeQuickLink = (i) => setForm((f) => ({ ...f, footer: { ...f.footer, quickLinks: f.footer.quickLinks.filter((_, j) => j !== i) } }));
@@ -421,46 +518,26 @@ function FooterContactEditor() {
   const save = async () => {
     setSaving(true);
     try {
-      await api.organization.update({
-        address: form.address, phone: form.phone, email: form.email, website: form.website,
-        whatsapp: form.whatsapp, hotline: form.hotline, footer: form.footer,
-      });
-      toast.success("Footer & contact details saved — the public site updates immediately.");
+      await api.organization.update({ footer: form.footer, socialLinks: form.socialLinks });
+      toast.success("Footer saved — the public site updates immediately.");
     } catch (err) {
-      toast.error(err?.response?.data?.message || "Could not save the footer & contact details.");
+      toast.error(err?.response?.data?.message || "Could not save the footer.");
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <Loading label="Loading footer & contact…" />;
+  if (loading) return <Loading label="Loading footer…" />;
 
   return (
     <SectionCard
-      title="Footer & Contact"
-      description="The contact block and footer shown on every landing page — add, edit or remove each field and quick link."
+      title="Footer"
+      description="The footer on every page — about text, quick links, social media links and the copyright line."
       actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
     >
       <div className="grid sm:grid-cols-2 gap-4">
-        <FormField label="Address" className="sm:col-span-2"><Input value={form.address} onChange={(e) => set("address", e.target.value)} /></FormField>
-        <FormField label="Phone"><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></FormField>
-        <FormField label="Email"><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></FormField>
-        <FormField label="WhatsApp number" hint="Digits only, e.g. 8801712345678 — powers the green WhatsApp chat button."><Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></FormField>
-        <FormField label="Hotline"><Input value={form.hotline} onChange={(e) => set("hotline", e.target.value)} /></FormField>
-        <FormField label="Website" className="sm:col-span-2"><Input value={form.website} onChange={(e) => set("website", e.target.value)} /></FormField>
-      </div>
-
-      <div className="mt-6 border-t pt-6 grid sm:grid-cols-2 gap-4">
-        <FormField label="Footer about text" className="sm:col-span-2">
-          <Textarea rows={3} value={form.footer.aboutText} onChange={(e) => setFooter("aboutText", e.target.value)} />
-        </FormField>
-        <FormField label="Copyright line" className="sm:col-span-2">
-          <Input value={form.footer.copyright} onChange={(e) => setFooter("copyright", e.target.value)} placeholder="© 2026 GBSKS. All rights reserved." />
-        </FormField>
-        <label className="flex items-center gap-2 h-9 sm:col-span-2">
-          <input type="checkbox" className="h-4 w-4" checked={form.footer.showSocial !== false} onChange={(e) => setFooter("showSocial", e.target.checked)} />
-          <span className="text-sm">Show social icons in the footer</span>
-        </label>
+        <FormField label="Footer about text" className="sm:col-span-2"><Textarea rows={3} value={form.footer.aboutText} onChange={(e) => setFooter("aboutText", e.target.value)} /></FormField>
+        <FormField label="Copyright line" className="sm:col-span-2"><Input value={form.footer.copyright} onChange={(e) => setFooter("copyright", e.target.value)} placeholder="© 2026 GBSKS. All rights reserved." /></FormField>
       </div>
 
       <div className="mt-6 border-t pt-6">
@@ -477,7 +554,137 @@ function FooterContactEditor() {
           <Button type="button" variant="outline" size="sm" onClick={addQuickLink}><Plus className="h-4 w-4" /> Add quick link</Button>
         </div>
       </div>
+
+      <div className="mt-6 border-t pt-6">
+        <label className="flex items-center gap-2 mb-3">
+          <input type="checkbox" className="h-4 w-4" checked={form.footer.showSocial !== false} onChange={(e) => setFooter("showSocial", e.target.checked)} />
+          <span className="text-sm">Show social icons in the footer</span>
+        </label>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField label="Facebook"><Input value={form.socialLinks.facebook} onChange={(e) => setSocial("facebook", e.target.value)} placeholder="https://facebook.com/…" /></FormField>
+          <FormField label="YouTube"><Input value={form.socialLinks.youtube} onChange={(e) => setSocial("youtube", e.target.value)} placeholder="https://youtube.com/…" /></FormField>
+          <FormField label="Twitter / X"><Input value={form.socialLinks.twitter} onChange={(e) => setSocial("twitter", e.target.value)} placeholder="https://x.com/…" /></FormField>
+          <FormField label="LinkedIn"><Input value={form.socialLinks.linkedin} onChange={(e) => setSocial("linkedin", e.target.value)} placeholder="https://linkedin.com/…" /></FormField>
+        </div>
+      </div>
     </SectionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// About & Slider editor. A singleton (one About document) holding the story,
+// mission, vision, leadership message and the multi-image slider (up to 10
+// images). Bound to /core/about, so saving goes live on the home page and
+// /site/about immediately.
+// ---------------------------------------------------------------------------
+const ABOUT_EMPTY = {
+  heading: "", subheading: "", story: "",
+  missionTitle: "Our Mission", missionText: "",
+  visionTitle: "Our Vision", visionText: "",
+  leadershipName: "", leadershipTitle: "", leadershipMessage: "", leadershipPhoto: "",
+  images: [],
+};
+
+function AboutEditor() {
+  const toast = useToast();
+  const [form, setForm] = useState(ABOUT_EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.about.get()
+      .then((res) => {
+        // `about` is null until the first save — fall back to an empty object so
+        // the form (and its images array) always has safe defaults.
+        const a = res?.about || {};
+        setForm({ ...ABOUT_EMPTY, ...a, images: Array.isArray(a?.images) ? a.images.slice(0, ABOUT_MAX_IMAGES) : [] });
+      })
+      .catch(() => toast.error("Could not load the About content."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setImage = (i, k, v) => setForm((f) => ({ ...f, images: f.images.map((im, j) => (j === i ? { ...im, [k]: v } : im)) }));
+  const addImage = () => setForm((f) => (f.images.length >= ABOUT_MAX_IMAGES ? f : { ...f, images: [...f.images, { image: "", caption: "" }] }));
+  const removeImage = (i) => setForm((f) => ({ ...f, images: f.images.filter((_, j) => j !== i) }));
+  const moveImage = (i, dir) => setForm((f) => {
+    const j = i + dir;
+    if (j < 0 || j >= f.images.length) return f;
+    const next = [...f.images];
+    [next[i], next[j]] = [next[j], next[i]];
+    return { ...f, images: next };
+  });
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.about.update(form);
+      toast.success("About & slider content saved — the public site updates immediately.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not save the About content.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Loading label="Loading about content…" />;
+
+  return (
+    <div className="space-y-6">
+      <SectionCard
+        title="About — headings, story, mission & vision"
+        description="Shown in the About section on the home page and on /site/about."
+        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
+      >
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField label="Heading"><Input value={form.heading} onChange={(e) => set("heading", e.target.value)} /></FormField>
+          <FormField label="Subheading"><Input value={form.subheading} onChange={(e) => set("subheading", e.target.value)} /></FormField>
+          <FormField label="Organization story" className="sm:col-span-2"><Textarea rows={4} value={form.story} onChange={(e) => set("story", e.target.value)} /></FormField>
+          <FormField label="Mission title"><Input value={form.missionTitle} onChange={(e) => set("missionTitle", e.target.value)} /></FormField>
+          <FormField label="Vision title"><Input value={form.visionTitle} onChange={(e) => set("visionTitle", e.target.value)} /></FormField>
+          <FormField label="Mission text"><Textarea rows={3} value={form.missionText} onChange={(e) => set("missionText", e.target.value)} /></FormField>
+          <FormField label="Vision text"><Textarea rows={3} value={form.visionText} onChange={(e) => set("visionText", e.target.value)} /></FormField>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Leadership message" description="A quote from the Chairman / Executive Director shown in the About section.">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField label="Photo"><ImageUploader value={form.leadershipPhoto} onChange={(url) => set("leadershipPhoto", url)} folder="landing" label="leadership photo" /></FormField>
+          <div className="grid gap-4">
+            <FormField label="Name"><Input value={form.leadershipName} onChange={(e) => set("leadershipName", e.target.value)} /></FormField>
+            <FormField label="Title / designation"><Input value={form.leadershipTitle} onChange={(e) => set("leadershipTitle", e.target.value)} /></FormField>
+          </div>
+          <FormField label="Message" className="sm:col-span-2"><Textarea rows={4} value={form.leadershipMessage} onChange={(e) => set("leadershipMessage", e.target.value)} /></FormField>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="About image slider"
+        description={`Add, edit, reorder or delete up to ${ABOUT_MAX_IMAGES} slider images (each with an optional caption).`}
+        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
+      >
+        <div className="space-y-3">
+          {form.images.length === 0 && <p className="text-sm text-muted-foreground">No slider images yet — add one below.</p>}
+          {form.images.map((im, i) => (
+            <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Image {i + 1}</span>
+                <div className="flex gap-1">
+                  <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => moveImage(i, -1)} title="Move up"><ArrowUp className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={i === form.images.length - 1} onClick={() => moveImage(i, 1)} title="Move down"><ArrowDown className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeImage(i)} title="Remove image"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
+              </div>
+              <ImageUploader value={im.image || ""} onChange={(url) => setImage(i, "image", url)} folder="landing" label={`slider image ${i + 1}`} />
+              <FormField label="Caption"><Input value={im.caption || ""} onChange={(e) => setImage(i, "caption", e.target.value)} placeholder="Optional caption" /></FormField>
+            </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" onClick={addImage} disabled={form.images.length >= ABOUT_MAX_IMAGES}>
+            <Plus className="h-4 w-4" /> Add image {form.images.length >= ABOUT_MAX_IMAGES ? `(max ${ABOUT_MAX_IMAGES})` : ""}
+          </Button>
+        </div>
+      </SectionCard>
+    </div>
   );
 }
 
@@ -487,7 +694,9 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const slugParam = searchParams.get("slug") || "";
   const [tab, setTab] = useState("pages");
   const config = RESOURCES[tab];
-  const isFooterTab = tab === "footercontact";
+  const isContactTab = tab === "contactpage";
+  const isFooterTab = tab === "footer";
+  const isAboutTab = tab === "aboutslider";
   // When a projectSlug is supplied the editor is locked to that ONE landing
   // page (PHCTP = "training") so the PHCTP Project Super Admin edits only their
   // OWN page — never another project's.
@@ -633,8 +842,12 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         ))}
       </div>
 
-      {isFooterTab ? (
-        <FooterContactEditor />
+      {isAboutTab ? (
+        <AboutEditor />
+      ) : isContactTab ? (
+        <ContactPageEditor />
+      ) : isFooterTab ? (
+        <FooterEditor />
       ) : (
       <SectionCard bodyClassName="p-0">
         <div className="p-4 border-b">
@@ -648,7 +861,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
       )}
 
       <Modal
-        open={!isFooterTab && open}
+        open={!isContactTab && !isFooterTab && !isAboutTab && open}
         onClose={() => setOpen(false)}
         title={`${editing ? "Edit" : "New"} ${config?.label.replace(/s$/, "").toLowerCase() || ""}`}
         size="xl"

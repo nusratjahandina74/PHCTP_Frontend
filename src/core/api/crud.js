@@ -52,6 +52,12 @@ export const api = {
   branches: crud("/core/branches"),
   roles: crud("/core/roles"),
 
+  // --- core: About content (singleton) ------------------------------------
+  about: {
+    get: () => core.get("/core/about").then((r) => r.data),
+    update: (body) => core.patch("/core/about", body).then((r) => r.data),
+  },
+
   // --- core: CMS + engagement --------------------------------------------
   cmsPages: crud("/core/cms/pages"),
   cmsServices: crud("/core/cms/services"),
@@ -59,6 +65,7 @@ export const api = {
   cmsStories: crud("/core/cms/stories"),
   cmsCauses: crud("/core/cms/causes"),
   cmsImpactCounters: crud("/core/cms/impact-counters"),
+  cmsGallery: crud("/core/cms/gallery"),
   donations: crud("/core/donations"),
   messages: crud("/core/messages"),
   applications: crud("/core/applications"),

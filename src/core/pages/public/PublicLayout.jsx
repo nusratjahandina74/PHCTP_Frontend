@@ -88,8 +88,10 @@ export default function PublicLayout() {
 
   const navLinks = [
     { to: "/site", label: t("nav.home"), end: true },
+    { to: "/site/courses", label: t("footer.courses") },
     { to: "/site/branches", label: t("nav.branches") },
-    { to: "/site/transparency", label: t("nav.transparency") },
+    { to: "/site/about", label: t("nav.about") },
+    { to: "/site/gallery", label: t("nav.gallery") },
     { to: "/site/contact", label: t("nav.contact") },
   ];
 

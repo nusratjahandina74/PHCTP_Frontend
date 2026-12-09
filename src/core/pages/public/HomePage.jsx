@@ -104,6 +104,185 @@ export function HoverLift({ children, className }) {
   );
 }
 
+// --- About image slider (up to 10 images) ----------------------------------
+// Auto-playing cross-fade slider with dot/thumbnail controls and a click-to-
+// zoom lightbox. Shared by the home page's About section and /site/about.
+export function AboutSlider({ images = [] }) {
+  const slides = (images || []).filter((i) => i && i.image);
+  const [index, setIndex] = useState(0);
+  const [lightbox, setLightbox] = useState(null);
+  const count = slides.length;
+
+  useEffect(() => {
+    if (count <= 1) return undefined;
+    const id = setInterval(() => setIndex((i) => (i + 1) % count), 5000);
+    return () => clearInterval(id);
+  }, [count]);
+
+  useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
+
+  if (!count) return null;
+  const go = (dir) => setIndex((i) => (i + dir + count) % count);
+  const active = slides[index] || {};
+
+  return (
+    <div>
+      <div className="relative isolate aspect-video overflow-hidden rounded-xl border bg-muted">
+        <AnimatePresence initial={false}>
+          <motion.img
+            key={index}
+            src={active.image}
+            alt={active.caption || ""}
+            initial={{ opacity: 0, scale: 1.06 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
+            onClick={() => setLightbox(active)}
+            className="absolute inset-0 h-full w-full cursor-zoom-in object-cover"
+          />
+        </AnimatePresence>
+        {active.caption && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
+            <span className="text-sm font-medium text-white">{active.caption}</span>
+          </div>
+        )}
+        {count > 1 && (
+          <>
+            <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"><ChevronRight className="h-5 w-5" /></button>
+          </>
+        )}
+      </div>
+
+      {count > 1 && (
+        <div className="mt-3">
+          <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+            {slides.map((s, i) => (
+              <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Image ${i + 1}`} className={`aspect-square overflow-hidden rounded-md border-2 transition ${i === index ? "border-emerald-600" : "border-transparent opacity-70 hover:opacity-100"}`}>
+                <img src={s.image} alt="" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center justify-center gap-2">
+            {slides.map((_, i) => (
+              <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Go to image ${i + 1}`} className={`h-2 rounded-full transition-all ${i === index ? "w-6 bg-emerald-600" : "w-2 bg-muted-foreground/40 hover:bg-muted-foreground/70"}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {lightbox && (
+          <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLightbox(null)}>
+            <button type="button" aria-label="Close" className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/25" onClick={() => setLightbox(null)}><X className="h-5 w-5" /></button>
+            <motion.img src={lightbox.image} alt={lightbox.caption || ""} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="max-h-[85vh] max-w-5xl rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// --- About block -----------------------------------------------------------
+// Story + Mission/Vision + leadership message + the image slider. One source
+// (GET /api/public/about) feeds both the home section and /site/about.
+export function AboutBlock({ about: aboutProp = {} }) {
+  const about = aboutProp || {};
+  const images = (about.images || []).filter((i) => i && i.image);
+  const hasMission = Boolean(about.missionText || about.missionTitle);
+  const hasVision = Boolean(about.visionText || about.visionTitle);
+  const hasLeadership = Boolean(about.leadershipMessage || about.leadershipName);
+  return (
+    <div className="grid lg:grid-cols-2 gap-10 items-start">
+      <div className="space-y-4">
+        {about.story && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{about.story}</div>}
+        {(hasMission || hasVision) && (
+          <div className="grid sm:grid-cols-2 gap-4 pt-2">
+            {hasMission && (
+              <Card className="p-5">
+                <div className="h-10 w-10 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-3"><Target className="h-5 w-5" /></div>
+                <h3 className="font-semibold">{about.missionTitle || "Our Mission"}</h3>
+                {about.missionText && <p className="text-sm text-muted-foreground mt-1">{about.missionText}</p>}
+              </Card>
+            )}
+            {hasVision && (
+              <Card className="p-5">
+                <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3"><Eye className="h-5 w-5" /></div>
+                <h3 className="font-semibold">{about.visionTitle || "Our Vision"}</h3>
+                {about.visionText && <p className="text-sm text-muted-foreground mt-1">{about.visionText}</p>}
+              </Card>
+            )}
+          </div>
+        )}
+        {hasLeadership && (
+          <Card className="p-5">
+            <Quote className="h-6 w-6 text-emerald-600/60 mb-2" />
+            {about.leadershipMessage && <p className="text-sm text-muted-foreground italic whitespace-pre-line">{about.leadershipMessage}</p>}
+            <div className="mt-4 flex items-center gap-3">
+              {about.leadershipPhoto
+                ? <img src={about.leadershipPhoto} alt={about.leadershipName || ""} className="h-12 w-12 rounded-full object-cover border" />
+                : <div className="h-12 w-12 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Users className="h-5 w-5" /></div>}
+              <div className="leading-tight">
+                {about.leadershipName && <div className="font-semibold">{about.leadershipName}</div>}
+                {about.leadershipTitle && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{about.leadershipTitle}</div>}
+              </div>
+            </div>
+          </Card>
+        )}
+      </div>
+      <AboutSlider images={images} />
+    </div>
+  );
+}
+
+// --- Gallery grid ----------------------------------------------------------
+// A clean 4-column grid of photo cards (image + heading + paragraph). The 8-card
+// home preview and the full /site/gallery page share this renderer.
+export function GalleryGrid({ items = [], limit = 8 }) {
+  const [lightbox, setLightbox] = useState(null);
+  const list = limit ? (items || []).slice(0, limit) : (items || []);
+  if (!items || items.length === 0) {
+    return <Card className="p-6 text-sm text-muted-foreground text-center">Gallery photos will appear here once added from the CMS.</Card>;
+  }
+  return (
+    <>
+      <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        {list.map((it, i) => (
+          <Reveal key={it._id || i} delay={(i % 4) * 0.05}>
+            <HoverLift className="h-full">
+              <Card className="p-0 overflow-hidden h-full flex flex-col">
+                <button type="button" onClick={() => setLightbox(it)} className="group block aspect-video overflow-hidden bg-muted">
+                  {it.image ? (
+                    <img src={it.image} alt={it.title || ""} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-muted-foreground"><Images className="h-8 w-8" /></span>
+                  )}
+                </button>
+                <div className="p-4 flex-1">
+                  {it.title && <h3 className="font-semibold line-clamp-2">{it.title}</h3>}
+                  {it.text && <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{it.text}</p>}
+                </div>
+              </Card>
+            </HoverLift>
+          </Reveal>
+        ))}
+      </div>
+      <AnimatePresence>
+        {lightbox && (
+          <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLightbox(null)}>
+            <button type="button" aria-label="Close" className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/25" onClick={() => setLightbox(null)}><X className="h-5 w-5" /></button>
+            <motion.div className="w-full max-w-4xl" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.stopPropagation()}>
+              {lightbox.image && <img src={lightbox.image} alt={lightbox.title || ""} className="max-h-[80vh] w-full rounded-xl object-contain" />}
+              {lightbox.title && <p className="mt-3 text-center font-medium text-white">{lightbox.title}</p>}
+              {lightbox.text && <p className="mt-1 text-center text-sm text-white/80">{lightbox.text}</p>}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
 // --- Hero slider -----------------------------------------------------------
 
 export function HeroSlider({ slides, org, page, t }) {
@@ -237,10 +416,11 @@ export default function HomePage() {
 
   // CMS blocks that are NOT one of the fixed sections above. `stats` and
   // `services` are dropped because the Impact Bar and the Programmes grid
-  // already render the very same data.
+  // already render the very same data. `about`/`gallery` blocks are dropped
+  // too — the dedicated About/Gallery sections below render that content.
   const sections = useMemo(
     () => [...(data?.page?.sections || [])]
-      .filter((s) => s.isActive !== false && s.type !== "stats" && s.type !== "services")
+      .filter((s) => s.isActive !== false && s.type !== "stats" && s.type !== "services" && s.type !== "about" && s.type !== "gallery")
       .sort((a, b) => (a.order || 0) - (b.order || 0)),
     [data],
   );
@@ -255,15 +435,27 @@ export default function HomePage() {
     );
   }
 
-  const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [] } = data;
+  const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [], about: aboutRaw = null, gallery: galleryRaw = null } = data;
+  // The API returns `about: null` / `gallery: null` until content exists, so
+  // normalize both to safe empty values before anything reads them.
+  const about = aboutRaw || {};
+  const gallery = Array.isArray(galleryRaw) ? galleryRaw : [];
   const hero = page.hero || {};
 
-  // Hero slides: prefer the CMS slider, else fall back to the single hero
-  // fields so an install with no slides still renders a proper banner.
-  const cmsSlides = (hero.slides || []).filter((s) => s && (s.image || s.heading || s.subheading));
+  // Hero slides: prefer the CMS slider (capped at 5 background images), else
+  // fall back to the single hero fields so an install with no slides still
+  // renders a proper banner.
+  const cmsSlides = (hero.slides || []).filter((s) => s && (s.image || s.heading || s.subheading)).slice(0, 5);
   const slides = cmsSlides.length
     ? cmsSlides
     : [{ image: hero.image, heading: hero.heading, subheading: hero.subheading, ctaLabel: hero.ctaLabel, ctaLink: hero.ctaLink }];
+
+  // About content — use the CMS singleton when populated, else fall back to the
+  // org profile's short "about" text so the section is never empty.
+  const hasAbout = Boolean(about.story || about.missionText || about.visionText || about.leadershipMessage || (about.images || []).length);
+  const aboutBlock = hasAbout
+    ? about
+    : { heading: about.heading || "About PHCTP", subheading: about.subheading, story: org.about };
 
   // CMS-controlled impact cards; a safe dictionary fallback keeps the bar
   // populated on a fresh install before the Super Admin edits the counters.
@@ -340,6 +532,21 @@ export default function HomePage() {
                 </HoverLift>
               </Reveal>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 3b. About PHCTP — story, mission/vision, leadership message and an
+             image slider (up to 10 images). Fed by the About CMS singleton. */}
+      <section id="about" className="scroll-mt-20 border-b bg-muted/40">
+        <div className="mx-auto max-w-7xl px-4 py-14">
+          <Reveal className="text-center mb-10">
+            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{aboutBlock.subheading || "Who we are"}</p>
+            <h2 className="text-2xl md:text-3xl font-bold">{aboutBlock.heading || "About PHCTP"}</h2>
+          </Reveal>
+          <AboutBlock about={aboutBlock} />
+          <div className="mt-8 text-center">
+            <Button asChild variant="outline"><Link to="/site/about">Learn more <ArrowRight className="h-4 w-4" /></Link></Button>
           </div>
         </div>
       </section>
@@ -438,6 +645,23 @@ export default function HomePage() {
                   </HoverLift>
                 </Reveal>
               ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 5b. Photo Gallery — 4-column grid showing the latest 8 CMS photos
+             (image + heading + paragraph), each clickable for a lightbox view. */}
+      <section id="gallery" className="scroll-mt-20 bg-muted/40 border-y">
+        <div className="mx-auto max-w-7xl px-4 py-14">
+          <Reveal className="text-center mb-8">
+            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Moments &amp; memories</p>
+            <h2 className="text-2xl md:text-3xl font-bold">Gallery</h2>
+          </Reveal>
+          <GalleryGrid items={gallery} limit={8} />
+          {gallery.length > 8 && (
+            <div className="mt-8 text-center">
+              <Button asChild variant="outline"><Link to="/site/gallery">View all photos <ArrowRight className="h-4 w-4" /></Link></Button>
             </div>
           )}
         </div>
