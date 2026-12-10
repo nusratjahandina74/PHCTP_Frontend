@@ -6,8 +6,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
-import { Loading } from "../../components/common.jsx";
-import { Section, CmsSection } from "./HomePage.jsx";
+import { Section, CmsSection, HomeSkeleton } from "./HomePage.jsx";
 import pub from "../../api/publicApi.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 
@@ -30,6 +29,15 @@ export default function MedicalLandingPage() {
   const { money, phone: fmtPhone } = useOrgConfig();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [timedOut, setTimedOut] = useState(false);
+
+  // 3-second cold-start guard: show the shimmer skeleton only briefly, then
+  // render the full landing page with default content and hydrate with live CMS
+  // data as soon as the (possibly cold-starting) backend responds.
+  useEffect(() => {
+    const id = setTimeout(() => setTimedOut(true), 3000);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -61,7 +69,7 @@ export default function MedicalLandingPage() {
     [data],
   );
 
-  if (loading) return <Loading label="Loading medical services…" />;
+  if (loading && !timedOut) return <HomeSkeleton />;
 
   const hero = data?.page?.hero || {};
   const doctors = data?.doctors || [];

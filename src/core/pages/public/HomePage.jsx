@@ -414,7 +414,7 @@ function BrandPulse() {
   );
 }
 
-function HomeSkeleton() {
+export function HomeSkeleton() {
   return (
     <div className="min-h-screen" aria-busy="true" aria-label="Loading website">
       {/* Hero banner placeholder */}
@@ -483,10 +483,10 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [timedOut, setTimedOut] = useState(false);
 
-  // 4-second cold-start guard: after 4s stop blocking and render the fallback
+  // 3-second cold-start guard: after 3s stop blocking and render the fallback
   // hero + sections, then seamlessly hydrate with live CMS data when it lands.
   useEffect(() => {
-    const id = setTimeout(() => setTimedOut(true), 4000);
+    const id = setTimeout(() => setTimedOut(true), 3000);
     return () => clearTimeout(id);
   }, []);
 

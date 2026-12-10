@@ -7,9 +7,9 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
-import { Loading, Modal, StatusBadge, useToast } from "../../components/common.jsx";
+import { Modal, StatusBadge, useToast } from "../../components/common.jsx";
 import { AdmitSlipPrint } from "../../components/PrintCards.jsx";
-import { Section, CmsSection, HeroSlider, Reveal, CountUp, HoverLift } from "./HomePage.jsx";
+import { Section, CmsSection, HeroSlider, Reveal, CountUp, HoverLift, HomeSkeleton } from "./HomePage.jsx";
 import pub from "../../api/publicApi.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
@@ -36,12 +36,21 @@ export default function TrainingLandingPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [timedOut, setTimedOut] = useState(false);
   const [certNo, setCertNo] = useState("");
   const [trackValue, setTrackValue] = useState("");
   const [tracking, setTracking] = useState(false);
   const [trackMsg, setTrackMsg] = useState("");
   const [trackResult, setTrackResult] = useState(null);
   const [slipOpen, setSlipOpen] = useState(false);
+
+  // 3-second cold-start guard: show the shimmer skeleton only briefly, then
+  // render the full landing page with default content and hydrate with live CMS
+  // data as soon as the (possibly cold-starting) backend responds.
+  useEffect(() => {
+    const id = setTimeout(() => setTimedOut(true), 3000);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -69,7 +78,7 @@ export default function TrainingLandingPage() {
     [data],
   );
 
-  if (loading) return <Loading label="Loading training programme…" />;
+  if (loading && !timedOut) return <HomeSkeleton />;
 
   const hero = data?.page?.hero || {};
   const courses = data?.courses || [];
