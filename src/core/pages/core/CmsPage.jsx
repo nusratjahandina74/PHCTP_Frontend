@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, ChevronDown, Save } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -11,6 +11,7 @@ import {
 } from "../../components/common.jsx";
 import ImageUploader from "../../components/ImageUploader.jsx";
 import { api } from "../../api/crud.js";
+import { API_BASE_URL } from "../../../api/baseUrl";
 
 // ---------------------------------------------------------------------------
 // Website CMS editor. Five editable content types (pages, services, news,
@@ -240,6 +241,33 @@ const setPath = (obj, path, value) => {
   return clone;
 };
 const clone = (v) => (v ? JSON.parse(JSON.stringify(v)) : v);
+
+// ---------------------------------------------------------------------------
+// Draft auto-backup. Every change typed into an editor is mirrored to
+// localStorage so a Render cold-start (30-60s), an expired admin session or a
+// browser crash can never lose CMS content. A draft is restored automatically
+// when the editor is reopened and cleared the moment it is saved to the server.
+// ---------------------------------------------------------------------------
+const draftKeyOf = (scope, tab, id) => `cms-draft:${scope}:${tab}:${id || "new"}`;
+const readDraft = (scope, tab, id) => {
+  try {
+    const raw = localStorage.getItem(draftKeyOf(scope, tab, id));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+const writeDraft = (scope, tab, id, value) => {
+  try { localStorage.setItem(draftKeyOf(scope, tab, id), JSON.stringify(value)); } catch { /* quota / private mode */ }
+};
+const clearDraft = (scope, tab, id) => {
+  try { localStorage.removeItem(draftKeyOf(scope, tab, id)); } catch { /* ignore */ }
+};
+
+// Fire-and-forget ping that starts Render's cold start before the first save.
+const wakeCmsBackend = () => {
+  try {
+    fetch(`${API_BASE_URL}/health/status`, { method: "GET", cache: "no-store" }).catch(() => {});
+  } catch { /* ignore */ }
+};
 
 // ---------------------------------------------------------------------------
 // Structured page-sections editor (replaces the old raw-JSON textarea).
@@ -714,6 +742,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const [saving, setSaving] = useState(false);
   const firstTabRun = useRef(true);
   const lastSlug = useRef(slugParam);
+  // Draft backup is scoped per project + tab + row so editors never collide.
+  const draftScope = projectSlug || "core";
 
   const load = () => {
     if (!config) { setLoading(false); return; }
@@ -739,6 +769,21 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   }, [tab]);
   useEffect(load, [tab, page, reloadKey]);
 
+  // Warm the Render backend the moment the CMS opens (and every minute after) so
+  // a cold start never blocks the user's first save. Fire-and-forget — a 401 is
+  // irrelevant, the request itself is what wakes the server.
+  useEffect(() => {
+    wakeCmsBackend();
+    const timer = setInterval(wakeCmsBackend, 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Mirror the open editor's form to localStorage on every keystroke.
+  useEffect(() => {
+    if (!open || !config) return;
+    writeDraft(draftScope, tab, editing?._id || "new", form);
+  }, [form, open, editing, tab, config, draftScope]);
+
   // Deep link from the sidebar (e.g. /core/cms?slug=home) — open the Pages tab
   // pre-filtered to that landing page.
   useEffect(() => {
@@ -755,7 +800,9 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     config.fields.forEach((f) => {
       blank[f.name] = f.type === "checkbox" ? true : f.type === "number" ? 0 : (f.type === "sections" || f.type === "slides" || f.type === "multiselect") ? [] : "";
     });
-    setForm(blank);
+    const draft = readDraft(draftScope, tab, "new");
+    setForm(draft || blank);
+    if (draft) toast.notify("Restored your unsaved draft from this browser.");
     setEditing(null);
     setOpen(true);
   };
@@ -770,9 +817,18 @@ export default function CmsPage({ projectSlug = "" } = {}) {
       else if (f.type === "checkbox") filled[f.name] = v !== false;
       else filled[f.name] = v ?? "";
     });
-    setForm(filled);
+    const draft = readDraft(draftScope, tab, row._id);
+    setForm(draft || filled);
+    if (draft) toast.notify("Restored your unsaved draft from this browser.");
     setEditing(row);
     setOpen(true);
+  };
+
+  // Manual "Save Draft" — persists the current editor to this browser only, so
+  // nothing is lost even if the admin session expires or Render is still waking.
+  const saveDraft = () => {
+    writeDraft(draftScope, tab, editing?._id || "new", form);
+    toast.success("Draft saved to this browser — safe even if the session expires.");
   };
 
   const save = async (e) => {
@@ -792,8 +848,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     }
     setSaving(true);
     try {
-      if (editing) { await config.resource().update(editing._id, payload); toast.success("Saved."); }
-      else { await config.resource().create(payload); toast.success("Created."); }
+      if (editing) { await config.resource().update(editing._id, payload); toast.success("Saved."); clearDraft(draftScope, tab, editing._id); }
+      else { await config.resource().create(payload); toast.success("Created."); clearDraft(draftScope, tab, "new"); }
       setOpen(false);
       load();
     } catch (err) {
@@ -868,6 +924,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         footer={
           <>
             <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="secondary" type="button" onClick={saveDraft}><Save className="h-4 w-4" /> Save Draft</Button>
             <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
           </>
         }

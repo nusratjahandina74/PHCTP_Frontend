@@ -1,5 +1,7 @@
 /* PHCTP service worker — enables PWA install + an offline app shell.
- * Deliberately lightweight: same-origin GET requests only, API calls bypassed. */
+ * Deliberately lightweight: same-origin GET requests only, API calls bypassed.
+ * Every respondWith() is guaranteed to resolve to a real Response, so a failed
+ * or offline fetch can never throw "Failed to convert value to 'Response'". */
 const CACHE = "phctp-v1";
 const CORE = ["/", "/index.html", "/manifest.json"];
 
@@ -19,42 +21,68 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// A guaranteed-valid Response used whenever neither the network nor the cache
+// can supply a body. respondWith() must ALWAYS resolve to a Response.
+const offlineResponse = (status = 503) =>
+  new Response("Offline — please check your connection and try again.", {
+    status,
+    statusText: "Offline",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+
+  // Only intercept SAFE, same-origin GET requests. Everything else (POST/PUT/
+  // PATCH/DELETE, cross-origin, live API calls) is left to the browser so a
+  // non-Response value can never be handed back to respondWith().
   if (request.method !== "GET") return;
 
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // same-origin only
-  if (url.pathname.startsWith("/api/")) return; // never cache live API data
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   // Navigations: network-first, fall back to the cached app shell offline.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match("/index.html"))
+        .catch(() =>
+          caches
+            .match("/index.html")
+            .then((cached) => cached || offlineResponse())
+            .catch(() => offlineResponse())
+        )
     );
     return;
   }
 
   // Static assets: cache-first, then network (and cache the result).
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request)
-          .then((res) => {
+    caches
+      .match(request)
+      .then(
+        (cached) =>
+          cached ||
+          fetch(request).then((res) => {
             if (res && res.status === 200 && res.type === "basic") {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
             }
             return res;
           })
-          .catch(() => cached)
-    )
+      )
+      .catch(() => offlineResponse(504))
   );
 });

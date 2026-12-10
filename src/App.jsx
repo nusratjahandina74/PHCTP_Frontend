@@ -1,7 +1,6 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { createContext, useState, useEffect } from "react";
-import LoginPage from "./pages/LoginPage";
 import DashboardLayout from "./pages/DashboardLayout";
 import SchoolAdminDashboard from "./pages/SchoolAdminDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
@@ -262,7 +261,9 @@ export default function App() {
           <Route path="/notices/:id" element={<NoticeDetails />} />
           <Route path="/blog" element={<BlogList />} />
           <Route path="/blog/:id" element={<BlogDetails />} />
-          <Route path="/login" element={<LoginPage />} />
+          {/* Unified /login renders the project Core/Admin login, identical to
+              /core-login — never the old school login page. */}
+          <Route path="/login" element={<CoreLoginPage />} />
           {/* SECURITY LOCKDOWN: public registration is disabled. Accounts
               are created top-down only (superAdmin -> School+schoolAdmin,
               schoolAdmin -> teacher/staff/student). Any old /register link
@@ -277,9 +278,8 @@ export default function App() {
           <Route path="/verify/report-card/:token" element={<VerifyResult />} />
           <Route path="/verify-result" element={<VerifyResult />} />
 
-          {/* Project-scoped login portals. The school landing page still uses
-              the unified /login (unchanged). Core/Training/Medical each get
-              their own login surface that never falls back to school login. */}
+          {/* Project-scoped login portals. Core/Training/Medical each get their
+              own login surface that never falls back to school login. */}
           <Route path="/core-login" element={<CoreLoginPage />} />
           <Route path="/training-login" element={<TrainingLoginPage />} />
           <Route path="/medical-login" element={<MedicalLoginPage />} />
