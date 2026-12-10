@@ -9,6 +9,13 @@ export default {
         md: "calc(var(--ui-radius) - 2px)",
         sm: "calc(var(--ui-radius) - 4px)",
       },
+      // Shimmer sweep used by the public-site loading skeleton (HomePage).
+      keyframes: {
+        shimmer: { "100%": { transform: "translateX(100%)" } },
+      },
+      animation: {
+        shimmer: "shimmer 1.6s infinite",
+      },
       colors: {
         background: "hsl(var(--ui-background))",
         foreground: "hsl(var(--ui-foreground))",

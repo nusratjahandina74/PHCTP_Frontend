@@ -10,7 +10,7 @@ import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
 import { Input } from "../../../components/ui/input";
-import { Loading, FormField, Textarea, Modal, useToast } from "../../components/common.jsx";
+import { FormField, Textarea, Modal, useToast } from "../../components/common.jsx";
 import pub from "../../api/publicApi.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
@@ -389,12 +389,106 @@ export function HeroSlider({ slides, org, page, t }) {
   );
 }
 
+// --- Loading skeletons -----------------------------------------------------
+// A shimmering placeholder that mirrors the real page (hero banner, stats bar,
+// content cards) plus a branded pulse loader. Shown only during the initial
+// warm-up so a cold Render backend never shows a blank "Loading website…".
+function Skeleton({ className }) {
+  return (
+    <div className={`relative overflow-hidden ${className || ""}`}>
+      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/50 to-transparent dark:via-white/20" />
+    </div>
+  );
+}
+
+function BrandPulse() {
+  return (
+    <div className="mt-12 flex items-center gap-3">
+      <span className="relative inline-flex h-10 w-10 items-center justify-center">
+        <span className="absolute inset-0 rounded-full bg-emerald-500/40 animate-ping" />
+        <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-emerald-400 animate-spin" />
+        <span className="relative h-3 w-3 rounded-full bg-emerald-400" />
+      </span>
+      <span className="text-sm font-medium text-slate-200">Loading website…</span>
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="min-h-screen" aria-busy="true" aria-label="Loading website">
+      {/* Hero banner placeholder */}
+      <section className="relative isolate overflow-hidden bg-slate-900 text-white">
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
+        <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
+          <div className="max-w-3xl space-y-5">
+            <Skeleton className="h-6 w-40 rounded-full bg-white/15" />
+            <Skeleton className="h-11 w-full max-w-2xl rounded-lg bg-white/15" />
+            <Skeleton className="h-11 w-3/4 rounded-lg bg-white/15" />
+            <Skeleton className="h-4 w-2/3 rounded bg-white/10" />
+            <div className="flex flex-wrap gap-3 pt-4">
+              <Skeleton className="h-12 w-36 rounded-md bg-white/15" />
+              <Skeleton className="h-12 w-36 rounded-md bg-white/15" />
+            </div>
+          </div>
+          <BrandPulse />
+        </div>
+      </section>
+
+      {/* Stats counter placeholders */}
+      <section className="border-b bg-muted/40">
+        <div className="mx-auto max-w-7xl px-4 py-10">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Card key={i} className="p-5">
+                <Skeleton className="mb-3 h-6 w-6 rounded-lg bg-muted" />
+                <Skeleton className="mb-2 h-8 w-20 rounded bg-muted" />
+                <Skeleton className="h-3 w-24 rounded bg-muted" />
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Content card skeletons */}
+      <section>
+        <div className="mx-auto max-w-7xl space-y-12 px-4 py-14">
+          <div className="mx-auto max-w-md space-y-3 text-center">
+            <Skeleton className="mx-auto h-5 w-32 rounded-full bg-muted" />
+            <Skeleton className="mx-auto h-8 w-64 rounded bg-muted" />
+          </div>
+          <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Card key={i} className="overflow-hidden p-0">
+                <Skeleton className="aspect-video w-full bg-muted" />
+                <div className="space-y-2 p-4">
+                  <Skeleton className="h-4 w-3/4 rounded bg-muted" />
+                  <Skeleton className="h-3 w-full rounded bg-muted" />
+                  <Skeleton className="h-3 w-5/6 rounded bg-muted" />
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function HomePage() {
-  const { money, date } = useOrgConfig();
+  const { money, date, org: orgCfg } = useOrgConfig();
   const { t } = useLang();
   const [data, setData] = useState(null);
   const [allNews, setAllNews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [timedOut, setTimedOut] = useState(false);
+
+  // 4-second cold-start guard: after 4s stop blocking and render the fallback
+  // hero + sections, then seamlessly hydrate with live CMS data when it lands.
+  useEffect(() => {
+    const id = setTimeout(() => setTimedOut(true), 4000);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -425,17 +519,24 @@ export default function HomePage() {
     [data],
   );
 
-  if (loading) return <Loading label="Loading website…" />;
-  if (!data) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold mb-2">Website content unavailable</h1>
-        <p className="text-muted-foreground">The public API could not be reached. Please try again shortly.</p>
-      </div>
-    );
-  }
+  // Show the skeleton only during the first few seconds of warm-up. After the
+  // 4s guard we render the fallback hero & sections immediately (never blocking
+  // on a cold backend) and hydrate as soon as the live data lands.
+  if (loading && !timedOut) return <HomeSkeleton />;
 
-  const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [], about: aboutRaw = null, gallery: galleryRaw = null } = data;
+  const {
+    page = {},
+    stats = {},
+    services = [],
+    news = [],
+    stories = [],
+    impactCounters = [],
+    about: aboutRaw = null,
+    gallery: galleryRaw = null,
+  } = data || {};
+  // Use the CMS organization when present, else the OrgConfig profile, so the
+  // hero and sections still render during a cold start.
+  const org = data?.organization || orgCfg || {};
   // The API returns `about: null` / `gallery: null` until content exists, so
   // normalize both to safe empty values before anything reads them.
   const about = aboutRaw || {};
