@@ -261,9 +261,12 @@ export default function App() {
           <Route path="/notices/:id" element={<NoticeDetails />} />
           <Route path="/blog" element={<BlogList />} />
           <Route path="/blog/:id" element={<BlogDetails />} />
-          {/* Unified /login renders the project Core/Admin login, identical to
-              /core-login — never the old school login page. */}
+          {/* Unified /login renders the project PHCTP login, identical to
+              /core-login — never the old school login page. Also expose the
+              slash-style aliases /core/login and /training/login. */}
           <Route path="/login" element={<CoreLoginPage />} />
+          <Route path="/core/login" element={<CoreLoginPage />} />
+          <Route path="/training/login" element={<CoreLoginPage />} />
           {/* SECURITY LOCKDOWN: public registration is disabled. Accounts
               are created top-down only (superAdmin -> School+schoolAdmin,
               schoolAdmin -> teacher/staff/student). Any old /register link
