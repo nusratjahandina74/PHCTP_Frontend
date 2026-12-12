@@ -514,7 +514,7 @@ function ContactPageEditor() {
 // org.socialLinks).
 // ---------------------------------------------------------------------------
 const FOOTER_EMPTY = {
-  footer: { aboutText: "", copyright: "", showSocial: true, quickLinks: [] },
+  footer: { aboutText: "", copyright: "", backgroundImage: "", showSocial: true, quickLinks: [] },
   socialLinks: { facebook: "", youtube: "", twitter: "", linkedin: "" },
 };
 
@@ -560,12 +560,22 @@ function FooterEditor() {
   return (
     <SectionCard
       title="Footer"
-      description="The footer on every page — about text, quick links, social media links and the copyright line."
+      description="The footer on every page — about text, background photo, quick links, social media links and the copyright line."
       actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
     >
       <div className="grid sm:grid-cols-2 gap-4">
         <FormField label="Footer about text" className="sm:col-span-2"><Textarea rows={3} value={form.footer.aboutText} onChange={(e) => setFooter("aboutText", e.target.value)} /></FormField>
         <FormField label="Copyright line" className="sm:col-span-2"><Input value={form.footer.copyright} onChange={(e) => setFooter("copyright", e.target.value)} placeholder="© 2026 GBSKS. All rights reserved." /></FormField>
+        <FormField label="Footer background image" hint="Optional photo shown softly behind the whole footer (under an emerald overlay). Upload, replace or remove it any time." className="sm:col-span-2">
+          <div className="space-y-2">
+            <ImageUploader value={form.footer.backgroundImage || ""} onChange={(url) => setFooter("backgroundImage", url)} folder="landing" label="footer background" />
+            {form.footer.backgroundImage ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setFooter("backgroundImage", "")}>
+                <Trash2 className="h-4 w-4 text-destructive" /> Remove background image
+              </Button>
+            ) : null}
+          </div>
+        </FormField>
       </div>
 
       <div className="mt-6 border-t pt-6">

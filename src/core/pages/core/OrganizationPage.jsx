@@ -19,7 +19,7 @@ const empty = {
   defaultCurrency: "BDT", currencySymbol: "৳", defaultPhonePrefix: "+880",
   timezone: "Asia/Dhaka", defaultLocale: "en-GB",
   socialLinks: { facebook: "", youtube: "", twitter: "", linkedin: "" },
-  footer: { aboutText: "", copyright: "", showSocial: true, quickLinks: [] },
+  footer: { aboutText: "", copyright: "", backgroundImage: "", showSocial: true, quickLinks: [] },
   paymentSettings: {
     aamarpayEnabled: true, manualPaymentEnabled: true,
     bkashNumber: "", nagadNumber: "", bankDetails: "",
@@ -102,7 +102,7 @@ export default function OrganizationPage() {
               <FormField label="Address" className="sm:col-span-2"><Input value={form.address} onChange={(e) => set("address", e.target.value)} /></FormField>
               <FormField label="Phone"><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></FormField>
               <FormField label="Email"><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></FormField>
-              <FormField label="WhatsApp number" hint="Used for the green WhatsApp chat button (digits only, e.g. 8801712345678)."><Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></FormField>
+              <FormField label="WhatsApp number" hint="Used for the green WhatsApp chat button. Any format works (+8801747947947 or 01747947947) — it is converted to 880… automatically."><Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="+8801747947947" /></FormField>
               <FormField label="Hotline"><Input value={form.hotline} onChange={(e) => set("hotline", e.target.value)} /></FormField>
               <FormField label="Website" className="sm:col-span-2"><Input value={form.website} onChange={(e) => set("website", e.target.value)} /></FormField>
             </div>
@@ -133,6 +133,16 @@ export default function OrganizationPage() {
               </FormField>
               <FormField label="Copyright line" className="sm:col-span-2">
                 <Input value={form.footer.copyright} onChange={(e) => setFooter("copyright", e.target.value)} placeholder="© 2026 GBSKS. All rights reserved." />
+              </FormField>
+              <FormField label="Footer background image" hint="Optional photo shown softly behind the whole footer (under an emerald overlay). Upload, replace or remove it any time." className="sm:col-span-2">
+                <div className="space-y-2">
+                  <ImageUploader value={form.footer.backgroundImage || ""} onChange={(url) => setFooter("backgroundImage", url)} folder="landing" label="footer background" />
+                  {form.footer.backgroundImage ? (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setFooter("backgroundImage", "")}>
+                      <Trash2 className="h-4 w-4 text-destructive" /> Remove background image
+                    </Button>
+                  ) : null}
+                </div>
               </FormField>
               <label className="flex items-center gap-2 h-9 sm:col-span-2">
                 <input type="checkbox" className="h-4 w-4" checked={form.footer.showSocial !== false} onChange={(e) => setFooter("showSocial", e.target.checked)} />

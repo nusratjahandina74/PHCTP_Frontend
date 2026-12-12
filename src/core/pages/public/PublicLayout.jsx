@@ -12,13 +12,14 @@ import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang, LanguageToggle } from "../../context/LanguageContext.jsx";
 
 // ---------------------------------------------------------------------------
-// Public website shell (navy header + footer). Every label, link and contact
+// Public website shell (emerald header + footer). Every label, link and contact
 // detail is driven by the backend (org profile + enabled projects from
 // /api/public/*) and the EN/বাংলা dictionary — nothing here is hard-coded.
 //
-// The header/footer use a fixed Deep Navy palette (slate-900 / slate-950) so
-// they stay crisp white-on-navy in BOTH light and dark mode; brand actions use
-// emerald and high-contrast amber so no control ever blends into the page.
+// The header/footer use a fixed Deep Emerald palette (emerald-900 / emerald-950)
+// so they stay crisp white-on-emerald in BOTH light and dark mode. The footer
+// can show a CMS-uploaded photo (org.footer.backgroundImage) under a soft
+// emerald gradient overlay.
 // ---------------------------------------------------------------------------
 
 const PROGRAMME_KEYS = ["school", "training", "medical"];
@@ -34,6 +35,22 @@ const PROJECT_PATH = { school: "/", training: "/", medical: "/" };
 // "GBSKS" and would overwrite the PHCTP brand title in the navbar/footer).
 const BRAND_TITLE = "PHCTP";
 const BRAND_INITIALS = "PH";
+
+// Fallback WhatsApp number — used only when no WhatsApp number is saved in the
+// dashboard (Organization Profile / Contact Page). The CMS value always wins.
+const DEFAULT_WHATSAPP = "+8801747947947";
+
+// Turn any Bangladeshi number format into the digits-only international shape
+// wa.me needs:  017XXXXXXXX -> 88017XXXXXXXX, +88 017-47 947 947 -> 8801747947947
+const toWaNumber = (raw, countryCode = "880") => {
+  let d = String(raw || "").replace(/\D/g, ""); // strips +, spaces, dashes, brackets
+  if (!d) return "";
+  if (d.startsWith("00")) d = d.slice(2);                 // 00880… -> 880…
+  if (d.startsWith(countryCode)) return d;                 // already international
+  if (d.startsWith("0")) return `${countryCode}${d.slice(1)}`; // 017… -> 88017…
+  if (d.length === 10 && d.startsWith("1")) return `${countryCode}${d}`; // 17… -> 8817…
+  return d;
+};
 
 export default function PublicLayout() {
   const { org, phone: fmtPhone } = useOrgConfig();
@@ -85,6 +102,7 @@ export default function PublicLayout() {
   const footerAbout = footer.aboutText || org.about;
   const copyright = footer.copyright || `© ${new Date().getFullYear()} ${org.name || "GBSKS"}. All rights reserved.`;
   const showSocial = footer.showSocial !== false;
+  const footerBg = String(footer.backgroundImage || "").trim();
 
   // Resolve a CMS quick-link to a real in-app route (or an external URL).
   const resolveLink = (link) => {
@@ -112,12 +130,13 @@ export default function PublicLayout() {
     [org.socialLinks?.linkedin, Linkedin],
   ].filter(([url]) => url);
 
-  const waNumber = String(org.whatsapp || org.hotline || org.phone || "").replace(/[^\d]/g, "");
+  const waCountryCode = String(org.defaultPhonePrefix || "+880").replace(/\D/g, "") || "880";
+  const waNumber = toWaNumber(org.whatsapp || DEFAULT_WHATSAPP, waCountryCode);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-background text-foreground">
-      {/* Contact strip (Deep Navy) */}
-      <div className="hidden md:block bg-slate-950 text-slate-300 text-xs">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-background text-foreground">
+      {/* Contact strip (Deep Emerald) */}
+      <div className="hidden md:block bg-emerald-950 text-emerald-100 text-xs border-b border-emerald-900">
         <div className="mx-auto max-w-7xl px-4 h-9 flex items-center gap-4">
           {org.phone && <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {fmtPhone(org.phone)}</span>}
           {org.email && <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> {org.email}</span>}
@@ -131,8 +150,8 @@ export default function PublicLayout() {
         </div>
       </div>
 
-      {/* Sticky top navbar (Deep Navy) */}
-      <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-white/10">
+      {/* Sticky top navbar (Deep Emerald) */}
+      <header className="sticky top-0 z-50 bg-emerald-900 text-white border-b border-emerald-800 shadow-md shadow-emerald-950/30">
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
             {org.logoUrl ? (
@@ -149,7 +168,7 @@ export default function PublicLayout() {
           <nav className="hidden lg:flex items-center gap-1 mx-auto">
             <NavLink to="/site" end className={navCls}>{t("nav.home")}</NavLink>
             <div className="relative group">
-              <button className={cn(navCls({ isActive: false }), "flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white border border-white/20")}>
+              <button type="button" className="flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors bg-transparent text-emerald-50 hover:text-white hover:bg-emerald-800 group-hover:bg-emerald-800 group-hover:text-white">
                 {t("nav.programmes")} <ChevronDown className="h-4 w-4 opacity-80" />
               </button>
               <div className="absolute left-0 top-full pt-2 hidden group-hover:block">
@@ -175,12 +194,12 @@ export default function PublicLayout() {
 
           {/* Right actions */}
           <div className="ml-auto lg:ml-0 flex items-center gap-2">
-            <LanguageToggle className="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20 hover:!text-white" />
-            <ThemeToggle className="!border-white/25 !bg-white/10 !text-white hover:!bg-white/20" />
-            <Link to={loginRoute} className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 text-white px-3 h-9 text-sm font-semibold whitespace-nowrap hover:bg-emerald-700">
+            <LanguageToggle className="!border-emerald-700 !bg-emerald-800 !text-white hover:!bg-emerald-700 hover:!text-white" />
+            <ThemeToggle className="!border-emerald-700 !bg-emerald-800 !text-white hover:!bg-emerald-700 hover:!text-white" />
+            <Link to={loginRoute} className="inline-flex items-center gap-1.5 rounded-md bg-white text-emerald-900 px-3 h-9 text-sm font-semibold whitespace-nowrap hover:bg-emerald-50">
               <LogIn className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{t("nav.login")}</span>
             </Link>
-            <button className="lg:hidden text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-md h-9 w-9 inline-flex items-center justify-center" onClick={() => setOpen(true)} aria-label="Open menu">
+            <button className="lg:hidden text-white bg-emerald-800 hover:bg-emerald-700 border border-emerald-700 rounded-md h-9 w-9 inline-flex items-center justify-center" onClick={() => setOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
           </div>
@@ -228,9 +247,22 @@ export default function PublicLayout() {
         <Outlet />
       </main>
 
-      {/* Footer (Deep Navy) */}
-      <footer className="bg-slate-950 text-slate-300 mt-16">
-        <div className="mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4">
+      {/* Footer (Deep Emerald + optional CMS background photo) */}
+      <footer className="relative isolate overflow-hidden bg-emerald-950 text-emerald-100 mt-16">
+        {/* Optional CMS footer photo (org.footer.backgroundImage), gently visible
+            under a semi-transparent emerald gradient so all text stays readable. */}
+        {footerBg && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-cover bg-center"
+            style={{ backgroundImage: `url("${footerBg}")` }}
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-b from-emerald-950/[0.88] via-emerald-900/[0.85] to-emerald-950/[0.90]"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4">
           <div className="md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
               {org.logoUrl ? (
@@ -242,12 +274,12 @@ export default function PublicLayout() {
               )}
               <span className="font-bold text-white">{brandTitle}</span>
             </div>
-            {footerAbout && <p className="text-sm leading-relaxed">{footerAbout}</p>}
-            {org.registrationNo && <p className="text-xs mt-3 text-slate-400">Reg. No: {org.registrationNo}</p>}
+            {footerAbout && <p className="text-sm leading-relaxed text-emerald-100">{footerAbout}</p>}
+            {org.registrationNo && <p className="text-xs mt-3 text-emerald-200/80">Reg. No: {org.registrationNo}</p>}
             {showSocial && socials.length > 0 && (
               <div className="mt-4 flex items-center gap-3">
                 {socials.map(([url, Icon], i) => (
-                  <a key={i} href={url} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-white"><Icon className="h-4 w-4" /></a>
+                  <a key={i} href={url} target="_blank" rel="noreferrer" className="text-emerald-200 hover:text-white"><Icon className="h-4 w-4" /></a>
                 ))}
               </div>
             )}
@@ -290,8 +322,8 @@ export default function PublicLayout() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/10">
-          <div className="mx-auto max-w-7xl px-4 py-4 text-xs flex flex-col sm:flex-row items-center gap-2 justify-between">
+        <div className="relative border-t border-emerald-800/70 bg-emerald-950/50">
+          <div className="mx-auto max-w-7xl px-4 py-4 text-xs text-emerald-100/90 flex flex-col sm:flex-row items-center gap-2 justify-between">
             <span>{copyright}</span>
             <span className="flex items-center gap-3">
               <Link to="/site/transparency" className="hover:text-white">{t("nav.transparency")}</Link>
@@ -307,16 +339,16 @@ export default function PublicLayout() {
         <motion.a
           href={`https://wa.me/${waNumber}`}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           aria-label="Chat on WhatsApp"
-          className="fixed bottom-5 right-5 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-600/40 hover:bg-emerald-600"
+          className="fixed bottom-5 right-5 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg shadow-black/30 hover:bg-[#1ebe5a]"
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.4 }}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.95 }}
         >
-          <span className="absolute inset-0 rounded-full bg-emerald-500 opacity-30 animate-ping" />
+          <span className="pointer-events-none absolute inset-0 rounded-full bg-[#25D366] opacity-30 animate-ping" />
           <MessageCircle className="relative h-7 w-7" />
         </motion.a>
       )}
@@ -327,7 +359,7 @@ export default function PublicLayout() {
 const navCls = ({ isActive }) =>
   cn(
     "px-3 py-2 text-sm font-medium rounded-md transition-colors",
-    isActive ? "text-emerald-400" : "text-slate-300 hover:text-white hover:bg-white/10",
+    isActive ? "text-white bg-emerald-800" : "text-emerald-100 hover:text-white hover:bg-emerald-800",
   );
 const mobileCls = ({ isActive }) =>
   cn("rounded-md px-3 py-2 text-sm font-medium", isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent");
