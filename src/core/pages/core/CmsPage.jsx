@@ -221,12 +221,13 @@ const RESOURCES = {
   },
 };
 
-const TABS = [...Object.keys(RESOURCES), "aboutslider", "contactpage", "footer"];
+const TABS = [...Object.keys(RESOURCES), "aboutslider", "contactpage", "footer", "theme"];
 const TAB_LABELS = {
   ...Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, v.label])),
   aboutslider: "About & Slider",
   contactpage: "Contact Page",
   footer: "Footer",
+  theme: "Theme Colors",
 };
 
 const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -610,6 +611,169 @@ function FooterEditor() {
 }
 
 // ---------------------------------------------------------------------------
+// Website Theme Colors. Three colours (top bar / navbar / footer) saved on the
+// organization profile as topBarColor, navbarColor and footerColor. The public
+// site (PublicLayout.jsx) reads them live and picks readable text automatically.
+// ---------------------------------------------------------------------------
+const THEME_DEFAULTS = { topBarColor: "#ffffff", navbarColor: "#047857", footerColor: "#065f46" };
+const THEME_FAMILIES = [
+  { name: "Emerald Green", tint: "#ecfdf5", navbar: "#047857", footer: "#065f46" },
+  { name: "Teal", tint: "#f0fdfa", navbar: "#0f766e", footer: "#115e59" },
+  { name: "Royal Blue", tint: "#eff6ff", navbar: "#1d4ed8", footer: "#1e40af" },
+  { name: "Indigo", tint: "#eef2ff", navbar: "#4338ca", footer: "#3730a3" },
+  { name: "Forest Green", tint: "#f0fdf4", navbar: "#166534", footer: "#14532d" },
+];
+const THEME_PRESETS = {
+  topBarColor: [{ name: "White", color: "#ffffff" }, ...THEME_FAMILIES.map((f) => ({ name: f.name, color: f.tint }))],
+  navbarColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.navbar })),
+  footerColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.footer })),
+};
+const hexOr = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(String(v || "").trim()) ? String(v).trim().toLowerCase() : fallback);
+const isLightHex = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 >= 160;
+};
+
+function ThemeColorRow({ label, hint, value, fallback, presets, onChange }) {
+  const safe = hexOr(value, fallback);
+  return (
+    <div className="space-y-2">
+      <div>
+        <div className="text-sm font-medium">{label}</div>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="color"
+          value={safe}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          className="h-9 w-12 cursor-pointer rounded-md border bg-transparent p-0.5"
+        />
+        <Input className="w-28 font-mono" value={value ?? ""} maxLength={7} placeholder={fallback} onChange={(e) => onChange(e.target.value)} />
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(fallback)}>Reset</Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {presets.map((p) => (
+          <button
+            key={p.name}
+            type="button"
+            title={p.name}
+            aria-label={p.name}
+            onClick={() => onChange(p.color)}
+            className={`h-7 w-7 rounded-full border border-black/20 ${safe === p.color ? "ring-2 ring-offset-2 ring-foreground" : ""}`}
+            style={{ backgroundColor: p.color }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ThemeColorFields({ value, onChange }) {
+  const top = hexOr(value.topBarColor, THEME_DEFAULTS.topBarColor);
+  const nav = hexOr(value.navbarColor, THEME_DEFAULTS.navbarColor);
+  const foot = hexOr(value.footerColor, THEME_DEFAULTS.footerColor);
+  const txt = (hex) => (isLightHex(hex) ? "#0f172a" : "#ffffff");
+  const set = (k) => (v) => onChange({ [k]: v });
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Quick themes (sets all three colours)</div>
+        <div className="flex flex-wrap gap-2">
+          {THEME_FAMILIES.map((f) => (
+            <button
+              key={f.name}
+              type="button"
+              onClick={() => onChange({ topBarColor: "#ffffff", navbarColor: f.navbar, footerColor: f.footer })}
+              className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+            >
+              <span className="flex overflow-hidden rounded-full border border-black/20">
+                <span className="h-4 w-4" style={{ backgroundColor: f.navbar }} />
+                <span className="h-4 w-4" style={{ backgroundColor: f.footer }} />
+              </span>
+              {f.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-3">
+        <ThemeColorRow label="Top Bar Background Color" hint="Phone / email / social strip. Default #ffffff." value={value.topBarColor} fallback={THEME_DEFAULTS.topBarColor} presets={THEME_PRESETS.topBarColor} onChange={set("topBarColor")} />
+        <ThemeColorRow label="Navbar & Primary Theme Color" hint="Sticky header. Default #047857." value={value.navbarColor} fallback={THEME_DEFAULTS.navbarColor} presets={THEME_PRESETS.navbarColor} onChange={set("navbarColor")} />
+        <ThemeColorRow label="Footer Background Color" hint="Site footer. Default #065f46." value={value.footerColor} fallback={THEME_DEFAULTS.footerColor} presets={THEME_PRESETS.footerColor} onChange={set("footerColor")} />
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Live preview</div>
+        <div className="overflow-hidden rounded-lg border text-xs">
+          <div className="flex justify-between px-3 py-1.5" style={{ backgroundColor: top, color: isLightHex(top) ? "#334155" : "#ffffff", borderBottom: isLightHex(top) ? "1px solid #e2e8f0" : "none" }}>
+            <span>+880 1700-000000</span><span>info@example.org</span>
+          </div>
+          <div className="flex items-center gap-4 px-3 py-3 font-semibold" style={{ backgroundColor: nav, color: txt(nav) }}>
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/25">●</span>
+            <span>Home</span><span className="font-normal opacity-90">Programmes</span><span className="font-normal opacity-90">About</span><span className="font-normal opacity-90">Contact</span>
+          </div>
+          <div className="px-3 py-6 text-muted-foreground bg-muted/40">Page content…</div>
+          <div className="px-3 py-4" style={{ backgroundColor: foot, color: txt(foot) }}>Footer — about text, quick links, contact</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ThemeColorsEditor() {
+  const toast = useToast();
+  const [form, setForm] = useState(THEME_DEFAULTS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.organization.get()
+      .then((res) => {
+        const o = res?.organization || {};
+        setForm({
+          topBarColor: hexOr(o.topBarColor, THEME_DEFAULTS.topBarColor),
+          navbarColor: hexOr(o.navbarColor, THEME_DEFAULTS.navbarColor),
+          footerColor: hexOr(o.footerColor, THEME_DEFAULTS.footerColor),
+        });
+      })
+      .catch(() => toast.error("Could not load the theme colours."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const payload = {
+        topBarColor: hexOr(form.topBarColor, THEME_DEFAULTS.topBarColor),
+        navbarColor: hexOr(form.navbarColor, THEME_DEFAULTS.navbarColor),
+        footerColor: hexOr(form.footerColor, THEME_DEFAULTS.footerColor),
+      };
+      await api.organization.update(payload);
+      setForm(payload);
+      toast.success("Theme colours saved — the public site updates immediately.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not save the theme colours.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Loading label="Loading theme colours…" />;
+
+  return (
+    <SectionCard
+      title="Website Theme Colors"
+      description="Pick the exact colours of the top bar, navbar and footer. Text colour switches between light and dark automatically for readability."
+      actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
+    >
+      <ThemeColorFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+    </SectionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // About & Slider editor. A singleton (one About document) holding the story,
 // mission, vision, leadership message and the multi-image slider (up to 10
 // images). Bound to /core/about, so saving goes live on the home page and
@@ -735,6 +899,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const isContactTab = tab === "contactpage";
   const isFooterTab = tab === "footer";
   const isAboutTab = tab === "aboutslider";
+  const isThemeTab = tab === "theme";
   // When a projectSlug is supplied the editor is locked to that ONE landing
   // page (PHCTP = "training") so the PHCTP Project Super Admin edits only their
   // OWN page — never another project's.
@@ -914,6 +1079,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         <ContactPageEditor />
       ) : isFooterTab ? (
         <FooterEditor />
+      ) : isThemeTab ? (
+        <ThemeColorsEditor />
       ) : (
       <SectionCard bodyClassName="p-0">
         <div className="p-4 border-b">

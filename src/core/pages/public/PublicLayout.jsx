@@ -12,12 +12,13 @@ import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang, LanguageToggle } from "../../context/LanguageContext.jsx";
 
 // ---------------------------------------------------------------------------
-// Public website shell (emerald header + footer). Every label, link and contact
+// Public website shell (themeable header + footer, emerald by default). Every label, link and contact
 // detail is driven by the backend (org profile + enabled projects from
 // /api/public/*) and the EN/বাংলা dictionary — nothing here is hard-coded.
 //
-// The header/footer use a fixed Deep Emerald palette (emerald-900 / emerald-950)
-// so they stay crisp white-on-emerald in BOTH light and dark mode. The footer
+// The top bar / navbar / footer colours come from org.topBarColor / navbarColor /
+// footerColor (defaults: white / #047857 / #065f46) and keep readable text in
+// BOTH light and dark mode. The footer
 // can show a CMS-uploaded photo (org.footer.backgroundImage) under a soft
 // emerald gradient overlay.
 // ---------------------------------------------------------------------------
@@ -52,6 +53,27 @@ const toWaNumber = (raw, countryCode = "880") => {
   return d;
 };
 
+// ---------------------------------------------------------------------------
+// Theme colours — editable from the Super Admin panel (Organization Profile /
+// Website CMS > Theme Colors) and stored on the org profile as topBarColor,
+// navbarColor and footerColor. Text colour flips between light/dark on its own.
+// ---------------------------------------------------------------------------
+const THEME_DEFAULTS = { topBarColor: "#ffffff", navbarColor: "#047857", footerColor: "#065f46" };
+const cleanHex = (v, fallback) => {
+  const s = String(v || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(s)) return `#${s.slice(1).split("").map((c) => c + c).join("")}`.toLowerCase();
+  return fallback;
+};
+const isLightColor = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 >= 160;
+};
+const withAlpha = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+};
+
 export default function PublicLayout() {
   const { org, phone: fmtPhone } = useOrgConfig();
   // CMS brand title wins when explicitly set; otherwise the local PHCTP brand.
@@ -62,6 +84,46 @@ export default function PublicLayout() {
   const [projects, setProjects] = useState([]);
   const [open, setOpen] = useState(false);
   const location = useLocation();
+
+  // Dynamic theme (org.topBarColor / navbarColor / footerColor) with safe defaults.
+  const topBarColor = cleanHex(org.topBarColor, THEME_DEFAULTS.topBarColor);
+  const navbarColor = cleanHex(org.navbarColor, THEME_DEFAULTS.navbarColor);
+  const footerColor = cleanHex(org.footerColor, THEME_DEFAULTS.footerColor);
+  const topLight = isLightColor(topBarColor);
+  const navLight = isLightColor(navbarColor);
+  const footLight = isLightColor(footerColor);
+
+  const bar = topLight
+    ? { wrap: "text-slate-700 border-b border-slate-200", icon: "text-emerald-700", link: "text-emerald-700 hover:text-emerald-900" }
+    : { wrap: "text-white/90 border-b border-white/15", icon: "text-white", link: "text-white/90 hover:text-white" };
+  const nv = navLight
+    ? {
+        text: "text-slate-900", border: "border-black/10", shadow: "shadow-slate-900/10",
+        link: "text-slate-700 hover:text-slate-900 hover:bg-black/10", active: "text-slate-900 bg-black/10",
+        group: "group-hover:bg-black/10 group-hover:text-slate-900",
+        ctl: "!border-black/15 !bg-black/5 !text-slate-900 hover:!bg-black/10 hover:!text-slate-900",
+        chip: "bg-black/10 text-slate-900",
+        menuBtn: "text-slate-900 bg-black/5 hover:bg-black/10 border border-black/15",
+      }
+    : {
+        text: "text-white", border: "border-white/15", shadow: "shadow-black/20",
+        link: "text-white/90 hover:text-white hover:bg-white/15", active: "text-white bg-white/20",
+        group: "group-hover:bg-white/15 group-hover:text-white",
+        ctl: "!border-white/25 !bg-white/15 !text-white hover:!bg-white/25 hover:!text-white",
+        chip: "bg-white/20 text-white",
+        menuBtn: "text-white bg-white/15 hover:bg-white/25 border border-white/25",
+      };
+  const loginStyle = navLight
+    ? { backgroundColor: "#0f172a", color: "#ffffff" }
+    : { backgroundColor: "#ffffff", color: navbarColor };
+  const mobileLoginStyle = navLight
+    ? { backgroundColor: "#0f172a", color: "#ffffff" }
+    : { backgroundColor: navbarColor, color: "#ffffff" };
+  const ft = footLight
+    ? { text: "text-slate-700", head: "text-slate-900", hover: "hover:text-slate-950", muted: "text-slate-600", social: "text-slate-700 hover:text-slate-950", border: "border-black/10", bar: "bg-black/5", chip: "bg-black/10 text-slate-900" }
+    : { text: "text-white/90", head: "text-white", hover: "hover:text-white", muted: "text-white/70", social: "text-white/80 hover:text-white", border: "border-white/15", bar: "bg-black/20", chip: "bg-white/20 text-white" };
+  const navCls = ({ isActive }) =>
+    cn("px-3 py-2 text-sm font-medium rounded-md transition-colors", isActive ? nv.active : nv.link);
 
   useEffect(() => {
     pub.get("/projects").then(({ data }) => setProjects(data?.items || [])).catch(() => {});
@@ -135,14 +197,14 @@ export default function PublicLayout() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-background text-foreground">
-      {/* Contact strip (Deep Emerald) */}
-      <div className="hidden md:block bg-emerald-950 text-emerald-100 text-xs border-b border-emerald-900">
+      {/* Contact strip (white by default, colour from the CMS) */}
+      <div className={cn("hidden md:block text-xs", bar.wrap)} style={{ backgroundColor: topBarColor }}>
         <div className="mx-auto max-w-7xl px-4 h-9 flex items-center gap-4">
-          {org.phone && <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {fmtPhone(org.phone)}</span>}
-          {org.email && <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> {org.email}</span>}
+          {org.phone && <span className="flex items-center gap-1.5"><Phone className={cn("h-3.5 w-3.5", bar.icon)} /> {fmtPhone(org.phone)}</span>}
+          {org.email && <span className="flex items-center gap-1.5"><Mail className={cn("h-3.5 w-3.5", bar.icon)} /> {org.email}</span>}
           <div className="ml-auto flex items-center gap-3">
             {socials.map(([url, Icon], i) => (
-              <a key={i} href={url} target="_blank" rel="noreferrer" className="opacity-90 hover:opacity-100 hover:text-white">
+              <a key={i} href={url} target="_blank" rel="noreferrer" className={cn("opacity-90 hover:opacity-100", bar.link)}>
                 <Icon className="h-3.5 w-3.5" />
               </a>
             ))}
@@ -150,25 +212,25 @@ export default function PublicLayout() {
         </div>
       </div>
 
-      {/* Sticky top navbar (Deep Emerald) */}
-      <header className="sticky top-0 z-50 bg-emerald-900 text-white border-b border-emerald-800 shadow-md shadow-emerald-950/30">
+      {/* Sticky top navbar (colour from the CMS) */}
+      <header className={cn("sticky top-0 z-50 border-b shadow-md", nv.text, nv.border, nv.shadow)} style={{ backgroundColor: navbarColor }}>
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
             {org.logoUrl ? (
               <img src={org.logoUrl} alt={brandTitle} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
             ) : (
-              <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+              <div className={cn("h-9 w-9 rounded-full flex items-center justify-center font-bold shrink-0 overflow-hidden", nv.chip)}>
                 {brandInitials}
               </div>
             )}
-            <div className="font-bold truncate text-white">{brandTitle}</div>
+            <div className="font-bold truncate">{brandTitle}</div>
           </Link>
 
           {/* Center links */}
           <nav className="hidden lg:flex items-center gap-1 mx-auto">
             <NavLink to="/site" end className={navCls}>{t("nav.home")}</NavLink>
             <div className="relative group">
-              <button type="button" className="flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors bg-transparent text-emerald-50 hover:text-white hover:bg-emerald-800 group-hover:bg-emerald-800 group-hover:text-white">
+              <button type="button" className={cn("flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors bg-transparent", nv.link, nv.group)}>
                 {t("nav.programmes")} <ChevronDown className="h-4 w-4 opacity-80" />
               </button>
               <div className="absolute left-0 top-full pt-2 hidden group-hover:block">
@@ -194,12 +256,12 @@ export default function PublicLayout() {
 
           {/* Right actions */}
           <div className="ml-auto lg:ml-0 flex items-center gap-2">
-            <LanguageToggle className="!border-emerald-700 !bg-emerald-800 !text-white hover:!bg-emerald-700 hover:!text-white" />
-            <ThemeToggle className="!border-emerald-700 !bg-emerald-800 !text-white hover:!bg-emerald-700 hover:!text-white" />
-            <Link to={loginRoute} className="inline-flex items-center gap-1.5 rounded-md bg-white text-emerald-900 px-3 h-9 text-sm font-semibold whitespace-nowrap hover:bg-emerald-50">
+            <LanguageToggle className={nv.ctl} />
+            <ThemeToggle className={nv.ctl} />
+            <Link to={loginRoute} className="inline-flex items-center gap-1.5 rounded-md px-3 h-9 text-sm font-semibold whitespace-nowrap hover:opacity-90" style={loginStyle}>
               <LogIn className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{t("nav.login")}</span>
             </Link>
-            <button className="lg:hidden text-white bg-emerald-800 hover:bg-emerald-700 border border-emerald-700 rounded-md h-9 w-9 inline-flex items-center justify-center" onClick={() => setOpen(true)} aria-label="Open menu">
+            <button className={cn("lg:hidden rounded-md h-9 w-9 inline-flex items-center justify-center", nv.menuBtn)} onClick={() => setOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
           </div>
@@ -229,7 +291,7 @@ export default function PublicLayout() {
               <NavLink key={l.to} to={l.to} className={mobileCls}>{l.label}</NavLink>
             ))}
             <div className="mt-4 grid gap-2">
-              <Link to={loginRoute} className="rounded-md bg-emerald-600 text-white px-3 py-2 text-sm font-semibold text-center whitespace-nowrap">{t("nav.login")}</Link>
+              <Link to={loginRoute} className="rounded-md px-3 py-2 text-sm font-semibold text-center whitespace-nowrap hover:opacity-90" style={mobileLoginStyle}>{t("nav.login")}</Link>
             </div>
             <div className="mt-3 flex items-center justify-between rounded-md border px-3 py-2">
               <span className="text-sm font-medium">Language</span>
@@ -247,10 +309,10 @@ export default function PublicLayout() {
         <Outlet />
       </main>
 
-      {/* Footer (Deep Emerald + optional CMS background photo) */}
-      <footer className="relative isolate overflow-hidden bg-emerald-950 text-emerald-100 mt-16">
+      {/* Footer (colour from the CMS + optional CMS background photo) */}
+      <footer className={cn("relative isolate overflow-hidden mt-16", ft.text)} style={{ backgroundColor: footerColor }}>
         {/* Optional CMS footer photo (org.footer.backgroundImage), gently visible
-            under a semi-transparent emerald gradient so all text stays readable. */}
+            under a semi-transparent gradient of the footer colour so all text stays readable. */}
         {footerBg && (
           <div
             aria-hidden="true"
@@ -260,7 +322,8 @@ export default function PublicLayout() {
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-gradient-to-b from-emerald-950/[0.88] via-emerald-900/[0.85] to-emerald-950/[0.90]"
+          className="absolute inset-0 -z-10"
+          style={{ backgroundImage: `linear-gradient(to bottom, ${withAlpha(footerColor, 0.88)}, ${withAlpha(footerColor, 0.85)}, ${withAlpha(footerColor, 0.9)})` }}
         />
         <div className="relative mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4">
           <div className="md:col-span-1">
@@ -268,51 +331,51 @@ export default function PublicLayout() {
               {org.logoUrl ? (
                 <img src={org.logoUrl} alt={brandTitle} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
               ) : (
-                <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+                <div className={cn("h-9 w-9 rounded-full flex items-center justify-center font-bold shrink-0 overflow-hidden", ft.chip)}>
                   {brandInitials}
                 </div>
               )}
-              <span className="font-bold text-white">{brandTitle}</span>
+              <span className={cn("font-bold", ft.head)}>{brandTitle}</span>
             </div>
-            {footerAbout && <p className="text-sm leading-relaxed text-emerald-100">{footerAbout}</p>}
-            {org.registrationNo && <p className="text-xs mt-3 text-emerald-200/80">Reg. No: {org.registrationNo}</p>}
+            {footerAbout && <p className="text-sm leading-relaxed">{footerAbout}</p>}
+            {org.registrationNo && <p className={cn("text-xs mt-3", ft.muted)}>Reg. No: {org.registrationNo}</p>}
             {showSocial && socials.length > 0 && (
               <div className="mt-4 flex items-center gap-3">
                 {socials.map(([url, Icon], i) => (
-                  <a key={i} href={url} target="_blank" rel="noreferrer" className="text-emerald-200 hover:text-white"><Icon className="h-4 w-4" /></a>
+                  <a key={i} href={url} target="_blank" rel="noreferrer" className={ft.social}><Icon className="h-4 w-4" /></a>
                 ))}
               </div>
             )}
           </div>
 
           <div>
-            <h4 className="font-semibold text-white mb-3">{t("footer.programmes")}</h4>
+            <h4 className={cn("font-semibold mb-3", ft.head)}>{t("footer.programmes")}</h4>
             <ul className="space-y-2 text-sm">
               {programmeLinks.map((l) => (
                 <li key={l.key}>
                   {l.external
-                    ? <a href={l.href} className="hover:text-white">{l.label}</a>
-                    : <Link to={l.href} className="hover:text-white">{l.label}</Link>}
+                    ? <a href={l.href} className={ft.hover}>{l.label}</a>
+                    : <Link to={l.href} className={ft.hover}>{l.label}</Link>}
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold text-white mb-3">{t("footer.quickLinks")}</h4>
+            <h4 className={cn("font-semibold mb-3", ft.head)}>{t("footer.quickLinks")}</h4>
             <ul className="space-y-2 text-sm">
               {quickLinks.map((l, i) => (
                 <li key={`${l.link}-${i}`}>
                   {isExternal(l.link)
-                    ? <a href={l.link} target="_blank" rel="noreferrer" className="hover:text-white">{l.label}</a>
-                    : <Link to={resolveLink(l.link)} className="hover:text-white">{l.label}</Link>}
+                    ? <a href={l.link} target="_blank" rel="noreferrer" className={ft.hover}>{l.label}</a>
+                    : <Link to={resolveLink(l.link)} className={ft.hover}>{l.label}</Link>}
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold text-white mb-3">{t("footer.contact")}</h4>
+            <h4 className={cn("font-semibold mb-3", ft.head)}>{t("footer.contact")}</h4>
             <ul className="space-y-2 text-sm">
               {org.address && <li className="flex items-start gap-2"><MapPin className="h-4 w-4 mt-0.5 shrink-0" /> <span>{org.address}</span></li>}
               {org.phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4" /> <span>{fmtPhone(org.phone)}</span></li>}
@@ -322,13 +385,13 @@ export default function PublicLayout() {
             </ul>
           </div>
         </div>
-        <div className="relative border-t border-emerald-800/70 bg-emerald-950/50">
-          <div className="mx-auto max-w-7xl px-4 py-4 text-xs text-emerald-100/90 flex flex-col sm:flex-row items-center gap-2 justify-between">
+        <div className={cn("relative border-t", ft.border, ft.bar)}>
+          <div className="mx-auto max-w-7xl px-4 py-4 text-xs flex flex-col sm:flex-row items-center gap-2 justify-between">
             <span>{copyright}</span>
             <span className="flex items-center gap-3">
-              <Link to="/site/transparency" className="hover:text-white">{t("nav.transparency")}</Link>
-              <Link to="/site/contact" className="hover:text-white">{t("nav.contact")}</Link>
-              <Link to="/site/verify" className="hover:text-white">{t("footer.verify")}</Link>
+              <Link to="/site/transparency" className={ft.hover}>{t("nav.transparency")}</Link>
+              <Link to="/site/contact" className={ft.hover}>{t("nav.contact")}</Link>
+              <Link to="/site/verify" className={ft.hover}>{t("footer.verify")}</Link>
             </span>
           </div>
         </div>
@@ -356,10 +419,5 @@ export default function PublicLayout() {
   );
 }
 
-const navCls = ({ isActive }) =>
-  cn(
-    "px-3 py-2 text-sm font-medium rounded-md transition-colors",
-    isActive ? "text-white bg-emerald-800" : "text-emerald-100 hover:text-white hover:bg-emerald-800",
-  );
 const mobileCls = ({ isActive }) =>
   cn("rounded-md px-3 py-2 text-sm font-medium", isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent");
