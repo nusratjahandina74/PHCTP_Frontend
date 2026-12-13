@@ -6,7 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Badge } from "../../../components/ui/badge";
 import {
-  PageHeader, SectionCard, DataTable, Pagination, SearchBar, FormField, Modal,
+  PageHeader, SectionCard, DataTable, SearchBar, FormField, Modal,
   StatusBadge, Loading, Select, Textarea, useToast,
 } from "../../components/common.jsx";
 import ImageUploader from "../../components/ImageUploader.jsx";
@@ -274,6 +274,48 @@ const wakeCmsBackend = () => {
 // Structured page-sections editor (replaces the old raw-JSON textarea).
 // ---------------------------------------------------------------------------
 
+// Compact pager: Previous / page numbers / Next.
+function Pager({ page, pages, onPage }) {
+  if (pages <= 1) return null;
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const nums = Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+      <span className="text-sm text-muted-foreground">Page {page} of {pages}</span>
+      <div className="flex flex-wrap gap-1">
+        <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
+        {nums.map((n) => (
+          <Button key={n} type="button" size="sm" variant={n === page ? "default" : "outline"} onClick={() => onPage(n)}>{n}</Button>
+        ))}
+        <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
+      </div>
+    </div>
+  );
+}
+
+function SubTabs({ items, value, onChange }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {items.map(([key, label]) => (
+        <Button key={key} type="button" size="sm" variant={value === key ? "default" : "outline"} onClick={() => onChange(key)}>{label}</Button>
+      ))}
+    </div>
+  );
+}
+
+// Stays at the bottom of the screen so Save is always reachable.
+function SaveBar({ onSave, saving }) {
+  return (
+    <div className="sticky bottom-0 z-20 mt-3 flex justify-end border-t bg-background py-3">
+      <Button type="button" onClick={onSave} disabled={saving}><Save className="h-4 w-4" /> {saving ? "Saving…" : "Save changes"}</Button>
+    </div>
+  );
+}
+
+const ROWS_PER_PAGE = 5;
+const SLIDES_PER_PAGE = 3;
+const LINKS_PER_PAGE = 4;
+
 function SectionRow({ section, index, total, onUpdate, onRemove, onMove }) {
   const [open, setOpen] = useState(index === 0);
   const itemFields = ITEM_FIELDS[section.type] || [];
@@ -490,10 +532,10 @@ function ContactPageEditor() {
   if (loading) return <Loading label="Loading contact details…" />;
 
   return (
+    <div>
     <SectionCard
       title="Contact Page"
       description="The contact cards shown on /site/contact and the footer's contact column — saved to the organization profile."
-      actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
     >
       <div className="grid sm:grid-cols-2 gap-4">
         <FormField label="Office address" className="sm:col-span-2"><Input value={form.address} onChange={(e) => set("address", e.target.value)} /></FormField>
@@ -506,6 +548,8 @@ function ContactPageEditor() {
         <FormField label="Office hours" className="sm:col-span-2"><Input value={form.officeHours} onChange={(e) => set("officeHours", e.target.value)} placeholder="Sat–Thu, 9:00 AM – 5:00 PM" /></FormField>
       </div>
     </SectionCard>
+    <SaveBar onSave={save} saving={saving} />
+    </div>
   );
 }
 
@@ -524,6 +568,8 @@ function FooterEditor() {
   const [form, setForm] = useState(FOOTER_EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [part, setPart] = useState("text");
+  const [linkPage, setLinkPage] = useState(1);
 
   useEffect(() => {
     api.organization.get()
@@ -558,12 +604,20 @@ function FooterEditor() {
 
   if (loading) return <Loading label="Loading footer…" />;
 
+  const linkPages = Math.max(1, Math.ceil(form.footer.quickLinks.length / LINKS_PER_PAGE));
+  const safeLinkPage = Math.min(linkPage, linkPages);
+  const linkStart = (safeLinkPage - 1) * LINKS_PER_PAGE;
+
   return (
+    <div>
     <SectionCard
       title="Footer"
       description="The footer on every page — about text, background photo, quick links, social media links and the copyright line."
-      actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
     >
+      <div className="mb-4">
+        <SubTabs value={part} onChange={setPart} items={[["text", "Text & background"], ["links", "Quick links"], ["social", "Social links"]]} />
+      </div>
+      {part === "text" && (
       <div className="grid sm:grid-cols-2 gap-4">
         <FormField label="Footer about text" className="sm:col-span-2"><Textarea rows={3} value={form.footer.aboutText} onChange={(e) => setFooter("aboutText", e.target.value)} /></FormField>
         <FormField label="Copyright line" className="sm:col-span-2"><Input value={form.footer.copyright} onChange={(e) => setFooter("copyright", e.target.value)} placeholder="© 2026 GBSKS. All rights reserved." /></FormField>
@@ -578,23 +632,31 @@ function FooterEditor() {
           </div>
         </FormField>
       </div>
+      )}
 
-      <div className="mt-6 border-t pt-6">
+      {part === "links" && (
+      <div>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Quick links</div>
         <div className="space-y-2">
           {form.footer.quickLinks.length === 0 && <p className="text-xs text-muted-foreground">No quick links yet — add one below.</p>}
-          {form.footer.quickLinks.map((l, i) => (
+          {form.footer.quickLinks.slice(linkStart, linkStart + LINKS_PER_PAGE).map((l, n) => {
+            const i = linkStart + n;
+            return (
             <div key={i} className="flex items-center gap-2">
               <Input value={l.label} onChange={(e) => setQuickLink(i, "label", e.target.value)} placeholder="Label" />
               <Input value={l.link} onChange={(e) => setQuickLink(i, "link", e.target.value)} placeholder="/site/courses" />
               <Button type="button" variant="ghost" size="icon" onClick={() => removeQuickLink(i)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </div>
-          ))}
-          <Button type="button" variant="outline" size="sm" onClick={addQuickLink}><Plus className="h-4 w-4" /> Add quick link</Button>
+          );
+          })}
+          <Button type="button" variant="outline" size="sm" onClick={() => { addQuickLink(); setLinkPage(Math.floor(form.footer.quickLinks.length / LINKS_PER_PAGE) + 1); }}><Plus className="h-4 w-4" /> Add quick link</Button>
+          <Pager page={safeLinkPage} pages={linkPages} onPage={setLinkPage} />
         </div>
       </div>
+      )}
 
-      <div className="mt-6 border-t pt-6">
+      {part === "social" && (
+      <div>
         <label className="flex items-center gap-2 mb-3">
           <input type="checkbox" className="h-4 w-4" checked={form.footer.showSocial !== false} onChange={(e) => setFooter("showSocial", e.target.checked)} />
           <span className="text-sm">Show social icons in the footer</span>
@@ -606,7 +668,10 @@ function FooterEditor() {
           <FormField label="LinkedIn"><Input value={form.socialLinks.linkedin} onChange={(e) => setSocial("linkedin", e.target.value)} placeholder="https://linkedin.com/…" /></FormField>
         </div>
       </div>
+      )}
     </SectionCard>
+    <SaveBar onSave={save} saving={saving} />
+    </div>
   );
 }
 
@@ -763,13 +828,15 @@ function ThemeColorsEditor() {
   if (loading) return <Loading label="Loading theme colours…" />;
 
   return (
+    <div>
     <SectionCard
       title="Website Theme Colors"
       description="Pick the exact colours of the top bar, navbar and footer. Text colour switches between light and dark automatically for readability."
-      actions={<Button onClick={save} disabled={saving}><span>{saving ? "Saving…" : "Save changes"}</span></Button>}
     >
       <ThemeColorFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
     </SectionCard>
+    <SaveBar onSave={save} saving={saving} />
+    </div>
   );
 }
 
@@ -792,6 +859,8 @@ function AboutEditor() {
   const [form, setForm] = useState(ABOUT_EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [part, setPart] = useState("story");
+  const [slidePage, setSlidePage] = useState(1);
 
   useEffect(() => {
     api.about.get()
@@ -831,12 +900,18 @@ function AboutEditor() {
 
   if (loading) return <Loading label="Loading about content…" />;
 
+  const slidePages = Math.max(1, Math.ceil(form.images.length / SLIDES_PER_PAGE));
+  const safeSlidePage = Math.min(slidePage, slidePages);
+  const slideStart = (safeSlidePage - 1) * SLIDES_PER_PAGE;
+  const pageOf = (i) => Math.floor(i / SLIDES_PER_PAGE) + 1;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
+      <SubTabs value={part} onChange={setPart} items={[["story", "Story & mission"], ["leader", "Leadership"], ["slider", `Slider images (${form.images.length})`]]} />
+      {part === "story" && (
       <SectionCard
         title="About — headings, story, mission & vision"
         description="Shown in the About section on the home page and on /site/about."
-        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
       >
         <div className="grid sm:grid-cols-2 gap-4">
           <FormField label="Heading"><Input value={form.heading} onChange={(e) => set("heading", e.target.value)} /></FormField>
@@ -849,6 +924,9 @@ function AboutEditor() {
         </div>
       </SectionCard>
 
+      )}
+
+      {part === "leader" && (
       <SectionCard title="Leadership message" description="A quote from the Chairman / Executive Director shown in the About section.">
         <div className="grid sm:grid-cols-2 gap-4">
           <FormField label="Photo"><ImageUploader value={form.leadershipPhoto} onChange={(url) => set("leadershipPhoto", url)} folder="landing" label="leadership photo" /></FormField>
@@ -860,32 +938,40 @@ function AboutEditor() {
         </div>
       </SectionCard>
 
+      )}
+
+      {part === "slider" && (
       <SectionCard
         title="About image slider"
         description={`Add, edit, reorder or delete up to ${ABOUT_MAX_IMAGES} slider images (each with an optional caption).`}
-        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
       >
-        <div className="space-y-3">
-          {form.images.length === 0 && <p className="text-sm text-muted-foreground">No slider images yet — add one below.</p>}
-          {form.images.map((im, i) => (
+        <div className="grid gap-3 md:grid-cols-3">
+          {form.images.length === 0 && <p className="md:col-span-3 text-sm text-muted-foreground">No slider images yet — add one below.</p>}
+          {form.images.slice(slideStart, slideStart + SLIDES_PER_PAGE).map((im, n) => {
+            const i = slideStart + n;
+            return (
             <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">Image {i + 1}</span>
                 <div className="flex gap-1">
-                  <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => moveImage(i, -1)} title="Move up"><ArrowUp className="h-4 w-4" /></Button>
-                  <Button type="button" variant="ghost" size="icon" disabled={i === form.images.length - 1} onClick={() => moveImage(i, 1)} title="Move down"><ArrowDown className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => { moveImage(i, -1); setSlidePage(pageOf(i - 1)); }} title="Move up"><ArrowUp className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={i === form.images.length - 1} onClick={() => { moveImage(i, 1); setSlidePage(pageOf(i + 1)); }} title="Move down"><ArrowDown className="h-4 w-4" /></Button>
                   <Button type="button" variant="ghost" size="icon" onClick={() => removeImage(i)} title="Remove image"><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
               </div>
               <ImageUploader value={im.image || ""} onChange={(url) => setImage(i, "image", url)} folder="landing" label={`slider image ${i + 1}`} />
               <FormField label="Caption"><Input value={im.caption || ""} onChange={(e) => setImage(i, "caption", e.target.value)} placeholder="Optional caption" /></FormField>
             </div>
-          ))}
-          <Button type="button" variant="outline" size="sm" onClick={addImage} disabled={form.images.length >= ABOUT_MAX_IMAGES}>
+            );
+          })}
+          <Button type="button" variant="outline" size="sm" className="md:col-span-3 justify-self-start" onClick={() => { addImage(); setSlidePage(pageOf(form.images.length)); }} disabled={form.images.length >= ABOUT_MAX_IMAGES}>
             <Plus className="h-4 w-4" /> Add image {form.images.length >= ABOUT_MAX_IMAGES ? `(max ${ABOUT_MAX_IMAGES})` : ""}
           </Button>
         </div>
+        <Pager page={safeSlidePage} pages={slidePages} onPage={setSlidePage} />
       </SectionCard>
+      )}
+      <SaveBar onSave={save} saving={saving} />
     </div>
   );
 }
@@ -924,7 +1010,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     if (!config) { setLoading(false); return; }
     setLoading(true);
     const lockToPage = scopedPages && tab === "pages";
-    const params = lockToPage ? { page: 1, limit: 100 } : { page, limit: 10, q: q || undefined };
+    const params = lockToPage ? { page: 1, limit: 100 } : { page, limit: ROWS_PER_PAGE, q: q || undefined };
     config.resource().list(params)
       .then((res) => {
         const items = lockToPage ? (res.items || []).filter((r) => r.slug === projectSlug) : (res.items || []);
@@ -1053,6 +1139,17 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     },
   ];
 
+  // If the last row on a page is deleted, step back one page.
+  useEffect(() => {
+    if (!loading && page > 1 && rows.length === 0) setPage(page - 1);
+  }, [loading, rows.length]);
+
+  // Fallback in case the API returns more rows than one page.
+  const clientPaged = rows.length > ROWS_PER_PAGE;
+  const pageCount = clientPaged ? Math.ceil(rows.length / ROWS_PER_PAGE) : meta.pages;
+  const currentPage = clientPaged ? Math.min(page, pageCount) : page;
+  const visibleRows = clientPaged ? rows.slice((currentPage - 1) * ROWS_PER_PAGE, currentPage * ROWS_PER_PAGE) : rows;
+
   return (
     <div>
       <PageHeader
@@ -1087,8 +1184,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
           <SearchBar value={q} onChange={setQ} placeholder={`Search ${config.label.toLowerCase()}…`} onSubmit={() => { setPage(1); load(); }} />
         </div>
         <div className="p-4">
-          <DataTable columns={columns} rows={rows} loading={loading} />
-          {!(scopedPages && tab === "pages") && <Pagination page={meta.page} pages={meta.pages} total={meta.total} onPage={setPage} />}
+          <DataTable columns={columns} rows={visibleRows} loading={loading} />
+          {!(scopedPages && tab === "pages") && <Pager page={currentPage} pages={pageCount} onPage={setPage} />}
         </div>
       </SectionCard>
       )}
