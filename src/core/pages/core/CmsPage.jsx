@@ -14,8 +14,8 @@ import { api } from "../../api/crud.js";
 import { API_BASE_URL } from "../../../api/baseUrl";
 
 // ---------------------------------------------------------------------------
-// Website CMS editor. Five editable content types (pages, services, news,
-// stories, donation causes) drive the entire public site.
+// Website CMS editor. Editable content types (pages, services, news,
+// stories, gallery, …) drive the entire public site.
 //
 // The GBSKS Main, PHCTP and Primary Health Care landing pages are each a CMS
 // "page" (slug home / training / medical). Their hero banner and every ordered
@@ -240,24 +240,6 @@ const RESOURCES = {
       { name: "photo", label: "Photo", type: "image", span: 2 },
       { name: "story", label: "Story", type: "textarea", span: 2 },
       { name: "order", label: "Order", type: "number" },
-      { name: "isActive", label: "Active", type: "checkbox" },
-    ],
-  },
-  causes: {
-    label: "Donation Causes", resource: () => api.cmsCauses, searchable: true,
-    columns: [
-      { key: "title", header: "Title", render: (r) => <span className="font-medium">{r.title}</span> },
-      { key: "targetAmount", header: "Target", render: (r) => Number(r.targetAmount || 0).toLocaleString() },
-      { key: "collectedAmount", header: "Collected", render: (r) => Number(r.collectedAmount || 0).toLocaleString() },
-      { key: "isActive", header: "Status", render: (r) => <StatusBadge status={r.isActive === false ? "inactive" : "active"} /> },
-    ],
-    fields: [
-      { name: "title", label: "Title", required: true, span: 2 },
-      { name: "slug", label: "Slug", required: true, span: 2 },
-      { name: "description", label: "Description", type: "textarea", span: 2 },
-      { name: "image", label: "Image", type: "image", span: 2 },
-      { name: "targetAmount", label: "Target amount", type: "number" },
-      { name: "collectedAmount", label: "Collected amount", type: "number" },
       { name: "isActive", label: "Active", type: "checkbox" },
     ],
   },
