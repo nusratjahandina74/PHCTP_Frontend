@@ -82,6 +82,84 @@ const ITEM_LABELS = {
   link: "Link / video URL", image: "Image",
 };
 
+// One-click starter landing pages for the standalone project apps. Their database
+// is isolated, so the Pages tab starts empty — "Create Default Landing Page" seeds
+// the page below so the admin can immediately press Edit and customise it.
+const DEFAULT_LANDING_PAGES = {
+  training: {
+    slug: "training",
+    title: "PHCTP — Vocational Training",
+    subtitle: "Primary Health Care And Vocational Training Project",
+    hero: {
+      heading: "PHCTP — Primary Health Care And Vocational Training Project",
+      subheading: "Hands-on vocational training in computer, electrical, tailoring, parlour, block & batik and more — with recognised certification and employment linkage.",
+      image: "",
+      slides: [],
+      ctaLabel: "Apply Online",
+      ctaLink: "/site/admission",
+    },
+    sections: [
+      {
+        key: "about", type: "about", title: "About PHCTP", subtitle: "Skills that change lives",
+        body: "PHCTP trains young people and women in practical, job-ready trades so they can earn with dignity.",
+        order: 1, isActive: true,
+        items: [
+          { icon: "award", label: "Mission", title: "Our Mission", text: "Affordable, hands-on vocational training with recognised certification." },
+          { icon: "briefcase", label: "Vision", title: "Our Vision", text: "A skilled, self-reliant community with real employment opportunities." },
+        ],
+      },
+      { key: "courses", type: "courses", title: "Our Courses", subtitle: "Choose a trade, learn by doing", body: "", order: 2, isActive: true, items: [] },
+      {
+        key: "apply", type: "cta", title: "Ready to start learning?", subtitle: "Admissions are open — apply online in minutes.",
+        body: "", order: 3, isActive: true, items: [{ title: "Apply Online", link: "/site/admission" }],
+      },
+    ],
+    isPublished: true,
+    order: 0,
+  },
+  medical: {
+    slug: "medical",
+    title: "PHCP — Primary Health Care",
+    subtitle: "Primary Health Care Project",
+    hero: {
+      heading: "Primary Health Care Project",
+      subheading: "Affordable OPD & IPD care, diagnostics, pharmacy and welfare discount schemes — delivered with dignity across every branch.",
+      image: "",
+      slides: [],
+      ctaLabel: "Book Doctor Appointment",
+      ctaLink: "/site/apply?type=doctor-appointment&project=medical",
+    },
+    sections: [
+      {
+        key: "about", type: "about", title: "About PHCP", subtitle: "Care that reaches everyone",
+        body: "PHCP provides affordable, quality primary health care to families who need it most.",
+        order: 1, isActive: true,
+        items: [
+          { icon: "medical", label: "Mission", title: "Our Mission", text: "Affordable OPD & IPD care with dignity for every patient." },
+          { icon: "pill", label: "Vision", title: "Our Vision", text: "Healthy communities with access to trusted primary care." },
+        ],
+      },
+      {
+        key: "services", type: "services", title: "Our Services", subtitle: "Everything under one roof", body: "", order: 2, isActive: true,
+        items: [
+          { icon: "medical", title: "OPD & IPD Care", text: "Outpatient consultations and in-patient wards.", label: "", link: "" },
+          { icon: "medical", title: "Diagnostics & Lab", text: "Affordable tests with fast, reliable reports.", label: "", link: "" },
+          { icon: "pill", title: "Pharmacy", text: "Genuine medicines at fair prices.", label: "", link: "" },
+          { icon: "award", title: "Welfare Discounts", text: "Special support schemes for low-income patients.", label: "", link: "" },
+        ],
+      },
+      { key: "doctors", type: "doctors", title: "Our Doctors", subtitle: "Experienced, caring professionals", body: "", order: 3, isActive: true, items: [] },
+      {
+        key: "appointment", type: "cta", title: "Need to see a doctor?", subtitle: "Book an appointment online.",
+        body: "", order: 4, isActive: true,
+        items: [{ title: "Book Doctor Appointment", link: "/site/apply?type=doctor-appointment&project=medical" }],
+      },
+    ],
+    isPublished: true,
+    order: 0,
+  },
+};
+
 // Caps enforced by the CMS (matching the public renderers).
 const HERO_MAX_SLIDES = 5;       // hero background images
 const ABOUT_MAX_IMAGES = 10;     // About slider images
@@ -1001,6 +1079,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [creatingDefault, setCreatingDefault] = useState(false);
   const firstTabRun = useRef(true);
   const lastSlug = useRef(slugParam);
   // Draft backup is scoped per project + tab + row so editors never collide.
@@ -1120,6 +1199,22 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     }
   };
 
+  // 1-click starter page for an empty Pages tab (scoped project apps only).
+  const createDefaultLanding = async () => {
+    const template = DEFAULT_LANDING_PAGES[projectSlug];
+    if (!template) { toast.error("No default landing page is defined for this project."); return; }
+    setCreatingDefault(true);
+    try {
+      await api.cmsPages.create(JSON.parse(JSON.stringify(template)));
+      toast.success("Default landing page created. Click Edit to customise the hero banner and sections.");
+      load();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not create the default landing page.");
+    } finally {
+      setCreatingDefault(false);
+    }
+  };
+
   const remove = async (row) => {
     if (!window.confirm("Deactivate this item?")) return;
     try { await config.resource().remove(row._id); toast.success("Deactivated."); load(); }
@@ -1184,7 +1279,21 @@ export default function CmsPage({ projectSlug = "" } = {}) {
           <SearchBar value={q} onChange={setQ} placeholder={`Search ${config.label.toLowerCase()}…`} onSubmit={() => { setPage(1); load(); }} />
         </div>
         <div className="p-4">
-          <DataTable columns={columns} rows={visibleRows} loading={loading} />
+          {scopedPages && tab === "pages" && !loading && rows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+              <div>
+                <h3 className="font-semibold">No landing page yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground max-w-md">
+                  This project has its own database, so its landing page hasn&apos;t been created. Create the default page, then click Edit to customise the hero banner and sections.
+                </p>
+              </div>
+              <Button onClick={createDefaultLanding} disabled={creatingDefault}>
+                <Plus className="h-4 w-4" /> {creatingDefault ? "Creating…" : "Create Default Landing Page"}
+              </Button>
+            </div>
+          ) : (
+            <DataTable columns={columns} rows={visibleRows} loading={loading} />
+          )}
           {!(scopedPages && tab === "pages") && <Pager page={currentPage} pages={pageCount} onPage={setPage} />}
         </div>
       </SectionCard>

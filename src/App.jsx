@@ -83,7 +83,6 @@ import { LanguageProvider } from "./core/context/LanguageContext.jsx";
 import { ToastProvider } from "./core/components/toast.jsx";
 import RequireCoreAuth from "./core/guards/PortalGuard.jsx";
 import PublicLayout from "./core/pages/public/PublicLayout.jsx";
-import PublicHomePage from "./core/pages/public/HomePage.jsx";
 import SsoLandingPage from "./core/pages/public/SsoLandingPage.jsx";
 import PublicProjectsPage from "./core/pages/public/ProjectsPage.jsx";
 import TrainingLandingPage from "./core/pages/public/TrainingLandingPage.jsx";
@@ -892,7 +891,9 @@ export default function App() {
               the school routes above are untouched.
               ============================================================ */}
           <Route path="/site" element={<PublicLayout />}>
-            <Route index element={<PublicHomePage />} />
+            {/* /site has no page of its own in this standalone app — send visitors straight to
+                the project landing page so "Public website" never shows a blank screen. */}
+            <Route index element={<Navigate to="/site/training" replace />} />
             <Route path="projects/:key" element={<PublicProjectsPage />} />
             <Route path="training" element={<TrainingLandingPage />} />
             <Route path="medical" element={<MedicalLandingPage />} />
