@@ -840,6 +840,115 @@ export function Section({ title, subtitle, muted, action, children }) {
   );
 }
 
+// --- FAQ accordion ---------------------------------------------------------
+// Clickable expandable Q&A list. item.title = question, item.text = answer.
+export function FaqAccordion({ items = [], theme = "default" }) {
+  const [open, setOpen] = useState(0);
+  const list = (items || []).filter((it) => it && (it.title || it.text));
+  if (!list.length) return null;
+  const chev = theme === "medical" ? "text-teal-600" : "text-emerald-600";
+  const shell = theme === "medical"
+    ? "divide-y divide-teal-100 dark:divide-teal-900/40 rounded-3xl border border-teal-100 dark:border-teal-900/40 bg-card shadow-sm"
+    : "divide-y divide-border rounded-xl border bg-card shadow-sm";
+  return (
+    <div className={`w-full max-w-none ${shell}`}>
+      {list.map((it, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={it._id || i}>
+            <button type="button" onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
+              <span className="font-medium">{it.title}</span>
+              <ChevronRight className={`h-5 w-5 shrink-0 transition-transform duration-200 ${chev} ${isOpen ? "rotate-90" : ""}`} />
+            </button>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: "easeOut" }} className="overflow-hidden">
+                  <div className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{it.text}</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// --- Call-to-action banner -------------------------------------------------
+// Full-width, multi-layered card (gradient + pattern + glow) with prominent
+// primary buttons and a WhatsApp button. `theme` picks the visual identity.
+const CTA_THEMES = {
+  training: {
+    bg: "from-emerald-700 via-emerald-600 to-teal-600",
+    glowA: "bg-amber-400/30", glowB: "bg-emerald-300/25",
+    pattern: "[background-image:linear-gradient(rgba(255,255,255,0.10)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.10)_1px,transparent_1px)] [background-size:28px_28px]",
+    chip: "bg-white/15 text-white ring-1 ring-white/25",
+    primary: "bg-amber-400 text-slate-900 hover:bg-amber-300",
+    wrap: "rounded-2xl",
+  },
+  medical: {
+    bg: "from-teal-700 via-teal-600 to-emerald-500",
+    glowA: "bg-rose-300/25", glowB: "bg-white/20",
+    pattern: "[background-image:radial-gradient(rgba(255,255,255,0.16)_1.5px,transparent_1.5px)] [background-size:22px_22px]",
+    chip: "bg-white/20 text-white ring-1 ring-white/30",
+    primary: "bg-white text-teal-800 hover:bg-teal-50",
+    wrap: "rounded-[2rem]",
+  },
+  default: {
+    bg: "from-emerald-700 via-emerald-600 to-teal-600",
+    glowA: "bg-amber-400/30", glowB: "bg-white/20",
+    pattern: "[background-image:radial-gradient(rgba(255,255,255,0.14)_1.5px,transparent_1.5px)] [background-size:24px_24px]",
+    chip: "bg-white/15 text-white ring-1 ring-white/25",
+    primary: "bg-amber-400 text-slate-900 hover:bg-amber-300",
+    wrap: "rounded-2xl",
+  },
+};
+
+export function CtaBanner({ section = {}, org = {}, theme = "default", fallbackLink = "/site/donate", eyebrow }) {
+  const T = CTA_THEMES[theme] || CTA_THEMES.default;
+  const buttons = section.items?.length ? section.items : [{ title: "Apply now", link: fallbackLink }];
+  let wa = String(org.whatsapp || org.hotline || org.phone || "").replace(/[^\d]/g, "");
+  if (wa.startsWith("0")) wa = `88${wa}`;
+  const hasWaItem = buttons.some((b) => /whatsapp|wa\.me/i.test(`${b.title || ""} ${b.link || ""}`));
+  return (
+    <section className="w-full">
+      <div className="mx-auto max-w-7xl px-4 py-14">
+        <div className={`relative isolate w-full overflow-hidden bg-gradient-to-br ${T.bg} ${T.wrap} text-white shadow-xl`}>
+          <div className={`pointer-events-none absolute inset-0 -z-10 ${T.pattern}`} />
+          <div className={`pointer-events-none absolute -right-16 -top-20 -z-10 h-72 w-72 rounded-full blur-3xl ${T.glowA}`} />
+          <div className={`pointer-events-none absolute -bottom-24 -left-10 -z-10 h-72 w-72 rounded-full blur-3xl ${T.glowB}`} />
+          <div className="grid w-full gap-8 px-6 py-12 md:grid-cols-[1.4fr_1fr] md:items-center md:px-12 md:py-14">
+            <div className="w-full">
+              {(eyebrow || section.subtitle) && (
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${T.chip}`}>{eyebrow || section.subtitle}</span>
+              )}
+              <h2 className="mt-3 text-3xl font-extrabold leading-tight md:text-4xl">{section.title}</h2>
+              {section.body && <p className="mt-3 w-full text-base text-white/90 md:text-lg">{section.body}</p>}
+            </div>
+            <div className="flex w-full flex-col gap-3">
+              {buttons.map((b, i) => {
+                const href = cmsLink(b.link, fallbackLink);
+                const cls = i === 0 ? T.primary : "bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25";
+                return (
+                  <Button key={i} asChild size="lg" className={`h-12 w-full justify-between text-base font-semibold ${cls}`}>
+                    {isExternalHref(href) ? <a href={href}>{b.title} <ArrowRight className="h-5 w-5" /></a> : <Link to={href}>{b.title} <ArrowRight className="h-5 w-5" /></Link>}
+                  </Button>
+                );
+              })}
+              {wa && !hasWaItem && (
+                <Button asChild size="lg" className="h-12 w-full justify-between bg-[#25D366] text-base font-semibold text-white hover:bg-[#1ebe5a]">
+                  <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp us <MessageCircle className="h-5 w-5" /></a>
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
 export function CmsSection({ section, stats = {}, services = [], org = {}, courses = [], doctors = [], news = [], money, date }) {
   // All hooks must run unconditionally at the top of the component, before the
   // per-type early returns below.
@@ -871,7 +980,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "courses") {
     return (
       <Section title={section.title} subtitle={section.subtitle} action={{ to: "/site/courses", label: "View all courses" }}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         {courses.length === 0 ? (
           <p className="text-muted-foreground">Courses will appear here once the training admin publishes them.</p>
         ) : (
@@ -905,7 +1014,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "doctors") {
     return (
       <Section title={section.title} subtitle={section.subtitle} action={{ to: "/site/doctors", label: "All doctors" }}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         {doctors.length === 0 ? (
           <p className="text-muted-foreground">Doctors will appear here once published by the medical admin.</p>
         ) : (
@@ -937,11 +1046,11 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "text") {
     return (
       <Section title={section.title} subtitle={section.subtitle}>
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-3 text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
+        <div className="w-full space-y-6">
+          <div className="w-full space-y-3 text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
           {org.about && (
-            <Card className="p-5 h-fit">
-              <h4 className="font-semibold mb-2">{org.shortName || "GBSKS"}</h4>
+            <Card className="w-full p-5">
+              <h4 className="font-semibold mb-2">{org.shortName || org.name}</h4>
               <p className="text-sm text-muted-foreground">{org.about}</p>
             </Card>
           )}
@@ -954,7 +1063,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     const items = section.items?.length ? section.items : services.map((s) => ({ title: s.title, text: s.description, link: s.link, icon: s.icon }));
     return (
       <Section title={section.title} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it, i) => {
             const Icon = PROJECT_ICON[it.icon] || Heart;
@@ -1010,27 +1119,9 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   }
 
   if (section.type === "cta") {
-    const buttons = section.items?.length ? section.items : [{ title: "Donate now", link: "/donate" }];
-    return (
-      <section className="bg-slate-900 text-white">
-        <div className="mx-auto max-w-4xl px-4 py-14 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold">{section.title}</h2>
-          {section.subtitle && <p className="opacity-80 mt-2">{section.subtitle}</p>}
-          {section.body && <p className="opacity-70 mt-2 max-w-2xl mx-auto">{section.body}</p>}
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {buttons.map((b, i) => {
-              const href = cmsLink(b.link, "/site/donate");
-              return (
-                <Button key={i} asChild size="lg" className={i === 0 ? "bg-amber-500 hover:bg-amber-400 text-slate-900" : "bg-emerald-600 hover:bg-emerald-700 text-white"}>
-                  {isExternalHref(href) ? <a href={href}>{b.title}</a> : <Link to={href}>{b.title}</Link>}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    );
+    return <CtaBanner section={section} org={org} />;
   }
+
 
   // About GBSKS — history (body), Mission & Vision cards, then a 4-column grid
   // of highlight cards. All content is CMS-authored (Super Admin → Website CMS).
@@ -1098,7 +1189,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     const items = section.items || [];
     return (
       <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-6 w-full max-w-none">{section.body}</p>}
         {items.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">Leadership messages will appear here once added from the CMS.</Card>
         ) : (
@@ -1142,7 +1233,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     ];
     return (
       <Section title={section.title || "Gallery"} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         {all.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">Photos and videos will appear here once added from the CMS.</Card>
         ) : (
@@ -1249,7 +1340,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     const articles = news || [];
     return (
       <Section title={section.title || "Blog & News"} subtitle={section.subtitle} action={{ to: "/site/news", label: "All news" }}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         {articles.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">Articles will appear here once published from the CMS.</Card>
         ) : (
@@ -1294,7 +1385,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     const items = section.items?.length ? section.items : [];
     return (
       <Section title={section.title || "Our Best Donors"} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-5 max-w-3xl">{section.body}</p>}
+        {section.body && <p className="text-muted-foreground mb-5 w-full max-w-none">{section.body}</p>}
         {items.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">Featured donors will appear here once added from the CMS.</Card>
         ) : (
@@ -1375,12 +1466,21 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     );
   }
 
+  if (section.type === "faq") {
+    return (
+      <Section title={section.title || "Frequently Asked Questions"} subtitle={section.subtitle}>
+        {section.body && <p className="text-muted-foreground mb-6 w-full max-w-none">{section.body}</p>}
+        <FaqAccordion items={section.items} />
+      </Section>
+    );
+  }
+
   // Unknown / extensible block types fall back to a simple text render so new
   // CMS types never break the page.
   if (!section.title && !section.body) return null;
   return (
     <Section title={section.title} subtitle={section.subtitle}>
-      {section.body && <div className="text-muted-foreground whitespace-pre-line max-w-3xl">{section.body}</div>}
+      {section.body && <div className="text-muted-foreground whitespace-pre-line w-full max-w-none">{section.body}</div>}
     </Section>
   );
 }
