@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import {
   BookOpen, Award, Clock, Users, Quote, ShieldCheck, Search, ClipboardList, Printer, Megaphone,
   Newspaper, CalendarDays, ArrowRight, Target, Eye, Cpu, Wrench, Briefcase, GraduationCap, Heart,
-  Layers, MonitorSmartphone, Zap, Sparkles,
+  Layers, MonitorSmartphone, Zap, Sparkles, Stethoscope, Building,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
@@ -13,7 +13,7 @@ import { Input } from "../../../components/ui/input";
 import { Modal, StatusBadge, useToast } from "../../components/common.jsx";
 import { AdmitSlipPrint } from "../../components/PrintCards.jsx";
 import {
-  CmsSection, HeroSlider, Reveal, CountUp, HoverLift, HomeSkeleton, AboutSlider, GalleryGrid,
+  CmsSection, HeroSlider, Reveal, HoverLift, HomeSkeleton, AboutSlider, GalleryGrid,
   FaqAccordion, CtaBanner, cmsLink,
 } from "./HomePage.jsx";
 import pub from "../../api/publicApi.js";
@@ -61,6 +61,100 @@ const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim
 // Blueprint-grid texture used behind alternating sections.
 const GRID_BG =
   "bg-slate-50 dark:bg-slate-900/40 [background-image:linear-gradient(to_right,rgba(16,185,129,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(16,185,129,0.07)_1px,transparent_1px)] [background-size:32px_32px]";
+
+
+// --- CMS Impact Counters ----------------------------------------------------
+// Cards come from homeData.impactCounters (Super Admin -> Website CMS -> Impact
+// Counters). Each card: label, icon, value, prefix and suffix; only active cards
+// show and they follow the dashboard's order. The count-up below is the exact
+// AnimatedCounter used on the GBSKS home page.
+const IMPACT_ICON = {
+  school: GraduationCap, training: Briefcase, medical: Stethoscope, heart: Heart,
+  staff: Users, users: Users, award: Award, building: Building, donor: Heart, patients: Stethoscope,
+  // friendly aliases so any reasonable icon key typed in the CMS still resolves
+  graduation: GraduationCap, students: GraduationCap, trainees: Briefcase, course: BookOpen,
+  doctor: Stethoscope, hospital: Stethoscope, branch: Building, branches: Building,
+};
+const impactIcon = (key) => IMPACT_ICON[String(key || "").trim().toLowerCase()] || Building;
+
+const IMPACT_TINTS = [
+  "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+];
+
+// Splits a counter value into prefix / number / suffix so that numbers typed any
+// way in the CMS animate correctly:
+//   3100       -> { prefix: "",  target: 3100,  suffix: "" }
+//   "3,100+"   -> { prefix: "",  target: 3100,  suffix: "+" }
+//   "৳ 1.5M"   -> { prefix: "৳ ", target: 1.5,   suffix: "M", decimals: 1 }
+//   "N/A"      -> { text: "N/A" }   (no digits -> shown as-is, not animated)
+const COUNTER_RE = /^([^\d\-.,]*?)(-?\d[\d,]*(?:\.\d+)?|-?\.\d+)\s*(.*)$/;
+function parseCounterValue(raw) {
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) return { prefix: "", target: 0, decimals: 0, suffix: "" };
+    const dec = String(raw).includes(".") ? String(raw).split(".")[1].length : 0;
+    return { prefix: "", target: raw, decimals: Math.min(dec, 2), suffix: "" };
+  }
+  const str = String(raw ?? "").trim();
+  if (!str) return { prefix: "", target: 0, decimals: 0, suffix: "" };
+  const m = str.match(COUNTER_RE);
+  if (!m) return { text: str };
+  const numStr = m[2].replace(/,/g, "");
+  const target = parseFloat(numStr);
+  if (!Number.isFinite(target)) return { text: str };
+  const dec = numStr.includes(".") ? numStr.split(".")[1].length : 0;
+  return { prefix: m[1], target, decimals: Math.min(dec, 2), suffix: m[3] };
+}
+
+// Animated count-up (Framer Motion `useInView`): the number rolls from 0 up to
+// its target — with thousands separators and any prefix / suffix kept — the
+// first time the card scrolls into view. If the CMS value later changes it
+// glides from what is on screen to the new number. Respects reduced-motion.
+function AnimatedCounter({ value = 0, prefix = "", suffix = "", duration = 1800, className }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const parsed = useMemo(() => parseCounterValue(value), [value]);
+  const target = parsed.target ?? 0;
+  const decimals = parsed.decimals ?? 0;
+  const [display, setDisplay] = useState(0);
+  const shown = useRef(0);
+
+  useEffect(() => {
+    if (!inView || parsed.text !== undefined) return undefined;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || duration <= 0 || shown.current === target) {
+      shown.current = target;
+      setDisplay(target);
+      return undefined;
+    }
+    const from = shown.current;
+    const start = performance.now();
+    let raf;
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 4); // easeOutQuart: fast start, soft landing
+      const v = p >= 1 ? target : from + (target - from) * eased;
+      shown.current = v;
+      setDisplay(v);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, target, duration, parsed.text]);
+
+  if (parsed.text !== undefined) return <span ref={ref} className={className}>{parsed.text}</span>;
+
+  const fmt = (n) => (decimals ? n : Math.round(n)).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const pre = parsed.prefix || prefix;
+  const suf = parsed.suffix || suffix;
+  return (
+    <span ref={ref} className={className} aria-label={`${pre}${fmt(target)}${suf}`}>
+      {pre}{fmt(display)}{suf}
+    </span>
+  );
+}
 
 // --- Section header: mono lab-tag + left-aligned title + full-width intro ----
 function LabHeader({ tag, title, desc, action }) {
@@ -288,12 +382,22 @@ export default function TrainingLandingPage() {
     return s === "approved" ? "approved" : s === "rejected" ? "rejected" : "pending";
   };
 
-  const statCards = [
-    { icon: BookOpen, label: "Courses offered", value: courses.length, count: true },
-    { icon: Clock, label: "Avg. duration", value: avgDuration(courses) },
-    { icon: Users, label: "Practical training", value: "Hands-on" },
-    { icon: Award, label: "Recognised certificate", value: "Yes" },
-  ];
+  // ---- Impact counters (CMS -> Impact Counters tab) ------------------------
+  // Active cards only, in dashboard order. Until at least one active card
+  // exists, live platform numbers are shown so the strip is never empty.
+  const cmsCounters = (Array.isArray(home.impactCounters) ? home.impactCounters : [])
+    .filter((c) => c && c.isActive !== false && c.label)
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+  const liveStats = home.stats || {};
+  const avgMonths = avgDurationMonths(courses);
+  const impactCards = cmsCounters.length
+    ? cmsCounters
+    : [
+        { label: "Courses offered", icon: "course", value: courses.length },
+        { label: "Training Course Graduates", icon: "training", value: liveStats.trainees || 0 },
+        { label: "Total Branches", icon: "building", value: liveStats.branches || 0 },
+        ...(avgMonths ? [{ label: "Avg. course duration", icon: "award", value: avgMonths, suffix: " mo" }] : []),
+      ];
 
   const visibleCourses = levelFilter === "all" ? courses : courses.filter((c) => String(c.level || "").trim() === levelFilter);
 
@@ -337,16 +441,21 @@ export default function TrainingLandingPage() {
       <section className="border-b bg-muted/40">
         <div className="mx-auto w-full max-w-7xl px-4 py-10">
           <Reveal>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {statCards.map((s) => (
-                <motion.div key={s.label} whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
-                  <Card className="rounded-lg border-t-4 border-t-emerald-600 p-5">
-                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"><s.icon className="h-5 w-5" /></div>
-                    <div className="text-2xl font-extrabold tabular-nums">{s.count ? <CountUp value={s.value} /> : s.value}</div>
-                    <div className="mt-0.5 font-mono text-xs uppercase tracking-wide text-muted-foreground">{s.label}</div>
-                  </Card>
-                </motion.div>
-              ))}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {impactCards.map((c, i) => {
+                const Icon = impactIcon(c.icon);
+                return (
+                  <motion.div key={c._id || c.label || i} whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
+                    <Card className="h-full rounded-lg border-t-4 border-t-emerald-600 p-5">
+                      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-md ${IMPACT_TINTS[i % IMPACT_TINTS.length]}`}><Icon className="h-5 w-5" /></div>
+                      <div className="text-3xl font-extrabold tabular-nums md:text-4xl">
+                        <AnimatedCounter value={c.value} prefix={c.prefix || ""} suffix={c.suffix || ""} />
+                      </div>
+                      <div className="mt-1 font-mono text-xs uppercase tracking-wide text-muted-foreground">{c.label}</div>
+                    </Card>
+                  </motion.div>
+                );
+              })}
             </div>
           </Reveal>
         </div>
@@ -769,9 +878,8 @@ const DEFAULT_CTA = {
   ],
 };
 
-function avgDuration(courses) {
+function avgDurationMonths(courses) {
   const months = courses.map((c) => Number(c.durationMonths)).filter((n) => n > 0);
-  if (!months.length) return "—";
-  const avg = Math.round(months.reduce((a, b) => a + b, 0) / months.length);
-  return `${avg} mo`;
+  if (!months.length) return 0;
+  return Math.round(months.reduce((a, b) => a + b, 0) / months.length);
 }
