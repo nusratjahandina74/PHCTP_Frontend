@@ -304,16 +304,16 @@ export function HeroSlider({ slides, org, page, t }) {
       <AnimatePresence initial={false}>
         <motion.div
           key={index}
-          initial={{ opacity: 0, scale: 1.08 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1, ease: "easeOut" }}
           className="absolute inset-0"
         >
-          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover opacity-40" />}
+          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover" />}
         </motion.div>
       </AnimatePresence>
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/45 via-slate-900/25 to-slate-950/45" />
 
       <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
         <div className="max-w-3xl">
@@ -325,11 +325,11 @@ export function HeroSlider({ slides, org, page, t }) {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
             >
-              <Badge className="bg-emerald-600 text-white border-0 mb-4">{org.tagline || "Non-profit • Bangladesh"}</Badge>
-              <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white">
+              <Badge className="bg-emerald-600 text-white border-0 mb-4 shadow-sm">{page?.hero?.eyebrow || "PHCTP — VOCATIONAL TRAINING PROJECT"}</Badge>
+              <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white [text-shadow:0_2px_12px_rgba(2,6,23,0.65)]">
                 {active.heading || page.title || org.name}
               </h1>
-              <p className="mt-4 text-base md:text-lg text-slate-200 max-w-2xl">
+              <p className="mt-4 text-base md:text-lg text-slate-100 max-w-2xl [text-shadow:0_1px_8px_rgba(2,6,23,0.6)]">
                 {active.subheading || org.about}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -419,7 +419,7 @@ export function HomeSkeleton() {
     <div className="min-h-screen" aria-busy="true" aria-label="Loading website">
       {/* Hero banner placeholder */}
       <section className="relative isolate overflow-hidden bg-slate-900 text-white">
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/45 via-slate-900/25 to-slate-950/45" />
         <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
           <div className="max-w-3xl space-y-5">
             <Skeleton className="h-6 w-40 rounded-full bg-white/15" />
