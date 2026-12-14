@@ -35,8 +35,23 @@ export const coreMe = async () => {
   return user;
 };
 
+// My Profile -> Change Password. Server verifies currentPassword, hashes + saves
+// newPassword and clears mustChangePassword.
 export const coreChangePassword = (currentPassword, newPassword) =>
-  core.post("/core/auth/change-password", { currentPassword, newPassword }).then((r) => r.data);
+  core.patch("/core/auth/change-password", { currentPassword, newPassword }).then((r) => r.data);
+
+// My Profile -> Personal Information. Updates the logged-in identity's name +
+// phone, then refreshes the stored user immediately so the header / dropdown
+// show the new name without a reload.
+export const coreUpdateProfile = async ({ name, phone }) => {
+  const res = await core.patch("/core/auth/profile", { name, phone });
+  const data = res.data || {};
+  if (data.user) {
+    setCoreUser({ ...(getCoreUser() || {}), ...data.user });
+    try { window.dispatchEvent(new Event("core-user-updated")); } catch { /* non-browser */ }
+  }
+  return data;
+};
 
 export { getCoreUser, getCoreRole };
 

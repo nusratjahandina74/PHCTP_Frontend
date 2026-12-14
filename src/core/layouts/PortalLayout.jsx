@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, X, Globe, ChevronDown } from "lucide-react";
+import { LogOut, Menu, X, Globe, ChevronDown, User } from "lucide-react";
 import { cn } from "../../lib/utils";
 import ThemeToggle from "../../components/ThemeToggle";
 import { getCoreUser } from "../api/coreClient.js";
@@ -19,13 +19,21 @@ const ACCENTS = {
   sky: "bg-sky-600",
 };
 
-export default function PortalLayout({ title, subtitle, accent = "indigo", navItems = [], navGroups = [], children }) {
+export default function PortalLayout({ title, subtitle, accent = "indigo", navItems = [], navGroups = [], profilePath = "/core/profile", children }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { org } = useOrgConfig();
   const user = getCoreUser();
+  const [, setUserTick] = useState(0);
+
+  // Re-render the header / dropdown as soon as My Profile saves a new name.
+  useEffect(() => {
+    const refresh = () => setUserTick((n) => n + 1);
+    window.addEventListener("core-user-updated", refresh);
+    return () => window.removeEventListener("core-user-updated", refresh);
+  }, []);
 
   const doLogout = () => {
     coreLogout();
@@ -147,6 +155,13 @@ export default function PortalLayout({ title, subtitle, accent = "indigo", navIt
                       {user?.role} · {user?.project}
                     </div>
                   </div>
+                  <Link
+                    to={profilePath}
+                    onClick={() => setMenu(false)}
+                    className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent"
+                  >
+                    <User className="h-4 w-4" /> My Profile
+                  </Link>
                   <button
                     onClick={doLogout}
                     className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10"

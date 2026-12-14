@@ -108,6 +108,7 @@ import CoreLoginPage from "./core/pages/auth/CoreLoginPage.jsx";
 import TrainingLoginPage from "./core/pages/auth/TrainingLoginPage.jsx";
 import MedicalLoginPage from "./core/pages/auth/MedicalLoginPage.jsx";
 import DonorDashboardPage from "./core/pages/donor/DonorDashboardPage.jsx";
+import MyProfilePage from "./core/pages/profile/MyProfilePage.jsx";
 
 // Phase P3 Step 3 — Vocational Training portal pages.
 import TrainingLayout from "./core/pages/training/TrainingLayout.jsx";
@@ -922,6 +923,11 @@ export default function App() {
               project's creation/editing there. Any stray /core link is
               redirected to /training.
               ============================================================ */}
+          {/* My Profile is also reachable at /core/profile (rendered inside this app's
+              own console). This is more specific than the /core/* redirect below. */}
+          <Route path="/core/profile" element={<RequireCoreAuth><TrainingLayout /></RequireCoreAuth>}>
+            <Route index element={<MyProfilePage />} />
+          </Route>
           <Route path="/core" element={<Navigate to="/training" replace />} />
           <Route path="/core/*" element={<Navigate to="/training" replace />} />
 
@@ -940,6 +946,7 @@ export default function App() {
             }
           >
             <Route index element={<TrainingDashboard />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="overview" element={<TrainingOverviewPage />} />
             <Route path="courses" element={<TrainingCoursesPage />} />
             <Route path="batches" element={<TrainingBatchesPage />} />
@@ -974,6 +981,7 @@ export default function App() {
             }
           >
             <Route index element={<MedicalDashboard />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="overview" element={<MedicalOverviewPage />} />
             <Route path="patients" element={<MedicalPatientsPage />} />
             <Route path="doctors" element={<MedicalDoctorsPage />} />

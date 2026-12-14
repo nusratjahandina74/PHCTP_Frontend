@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import {
   LayoutDashboard, ShieldCheck, Users, Stethoscope, CalendarClock, Activity, BedDouble,
   HeartPulse, FileText, FlaskConical, Pill, Receipt,
+  User,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 
@@ -23,11 +24,12 @@ export const MEDICAL_NAV = [
   { to: "/medical/lab", label: "Laboratory", icon: FlaskConical },
   { to: "/medical/pharmacy", label: "Pharmacy", icon: Pill },
   { to: "/medical/billing", label: "Billing", icon: Receipt },
+  { to: "/medical/profile", label: "My Profile", icon: User },
 ];
 
 export default function MedicalLayout() {
   return (
-    <PortalLayout title="Medical" subtitle="Healthcare Portal" accent="rose" navItems={MEDICAL_NAV}>
+    <PortalLayout profilePath="/medical/profile" title="Medical" subtitle="Healthcare Portal" accent="rose" navItems={MEDICAL_NAV}>
       <Outlet />
     </PortalLayout>
   );

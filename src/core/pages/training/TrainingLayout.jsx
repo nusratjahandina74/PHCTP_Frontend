@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import {
   LayoutDashboard, ShieldCheck, BookOpen, CalendarDays, Users, ClipboardCheck, CalendarCheck,
   FileSpreadsheet, Wallet, Award, Building2, Globe2, Settings,
+  User,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 import { getCoreUser } from "../../api/coreClient.js";
@@ -55,6 +56,10 @@ export const TRAINING_NAV_GROUPS = [
       { to: "/training/organization", label: "Logo & Brand", icon: Settings },
     ],
   },
+  {
+    label: "Account",
+    items: [{ to: "/training/profile", label: "My Profile", icon: User }],
+  },
 ];
 
 export default function TrainingLayout() {
@@ -68,7 +73,7 @@ export default function TrainingLayout() {
     .map(({ adminOnly, ...g }) => g);
 
   return (
-    <PortalLayout title="Training" subtitle="PHCTP Project Super Admin" accent="emerald" navGroups={groups}>
+    <PortalLayout profilePath="/training/profile" title="Training" subtitle="PHCTP Project Super Admin" accent="emerald" navGroups={groups}>
       <Outlet />
     </PortalLayout>
   );
