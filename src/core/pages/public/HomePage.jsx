@@ -310,7 +310,14 @@ export function HeroSlider({ slides, org, page, t }) {
           transition={{ duration: 1, ease: "easeOut" }}
           className="absolute inset-0"
         >
-          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover" />}
+          {active.image && (
+            <>
+              {/* Soft blurred fill so the sides never look empty */}
+              <img src={active.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover blur-xl scale-110 opacity-35" />
+              {/* Full, uncropped picture / logo on top */}
+              <img src={active.image} alt="" className="relative h-full w-full object-contain object-center" />
+            </>
+          )}
         </motion.div>
       </AnimatePresence>
       <div className="absolute inset-0 bg-gradient-to-br from-slate-950/45 via-slate-900/25 to-slate-950/45" />
