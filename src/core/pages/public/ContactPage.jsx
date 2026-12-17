@@ -28,6 +28,41 @@ const waHref = (value) => {
   return `https://wa.me/${d}`;
 };
 
+// ---------------------------------------------------------------------------
+// Google Maps. A saved map URL (org.mapLink / mapUrl / googleMapUrl) is usually an
+// EMBED url: it is kept for the <iframe>, but opening it in a new tab shows "The
+// Google Maps Embed API must be used in an iframe". So every clickable Location /
+// Directions link is a normal https://www.google.com/maps/search/?api=1&query=…
+// URL built from the organization name + address.
+// ---------------------------------------------------------------------------
+const savedMapUrl = (org) => String(org.mapLink || org.mapUrl || org.googleMapUrl || "").trim();
+const mapQuery = (org) => [org.name || org.shortName, org.address].filter(Boolean).join(", ").trim();
+const isEmbedMapUrl = (u) => /google\.[a-z.]+\/maps\/embed/i.test(u) || /[?&]output=embed/i.test(u) || /[?&]pb=/i.test(u);
+const isBareGoogleUrl = (u) => { try { const x = new URL(u); return /(^|\.)google\.[a-z.]+$/i.test(x.hostname) && !/^\/maps/i.test(x.pathname); } catch { return false; } };
+const mapsDirectionsUrl = (org) => {
+  const saved = savedMapUrl(org);
+  const q = mapQuery(org);
+  const fromQuery = q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : "";
+  if (saved) {
+    const url = /^https?:\/\//i.test(saved) ? saved : `https://${saved}`;
+    if (!isEmbedMapUrl(url) && !isBareGoogleUrl(url)) return url;
+    if (fromQuery) return fromQuery;
+    try { const p = new URL(url).searchParams.get("q"); if (p) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`; } catch { /* ignore */ }
+    return "https://www.google.com/maps";
+  }
+  return fromQuery;
+};
+// <iframe> source: the saved embed URL when there is one, otherwise a keyless embed of the address.
+const mapEmbedSrc = (org) => {
+  const saved = savedMapUrl(org);
+  if (saved) {
+    const url = /^https?:\/\//i.test(saved) ? saved : `https://${saved}`;
+    if (isEmbedMapUrl(url)) return url;
+  }
+  const q = mapQuery(org);
+  return q ? `https://www.google.com/maps?q=${encodeURIComponent(q)}&output=embed` : "";
+};
+
 export default function ContactPage() {
   const { org: orgCtx, phone: fmtPhone } = useOrgConfig();
   // The org profile may be empty/null on a cold load — never let it crash.
@@ -67,6 +102,8 @@ export default function ContactPage() {
   // Build the contact cards from the CMS org profile. Anything the Super Admin
   // leaves blank is simply not shown, so the page always mirrors the CMS.
   const wa = waHref(org.whatsapp || org.hotline || org.phone);
+  const mapHref = mapsDirectionsUrl(org);
+  const mapEmbed = mapEmbedSrc(org);
   const cards = [
     org.address && { key: "address", icon: MapPin, label: "Address", value: org.address },
     org.phone && { key: "phone", icon: Phone, label: "Phone", value: fmtPhone(org.phone), href: `tel:${digits(org.phone)}` },
@@ -75,13 +112,13 @@ export default function ContactPage() {
     (org.whatsapp || org.hotline) && { key: "whatsapp", icon: MessageCircle, label: "WhatsApp", value: org.whatsapp || org.hotline, href: wa },
     org.website && { key: "website", icon: Globe, label: "Website", value: org.website, href: /^https?:/i.test(org.website) ? org.website : `https://${org.website}` },
     org.officeHours && { key: "hours", icon: Clock, label: "Office hours", value: org.officeHours },
-    org.mapLink && { key: "map", icon: Navigation, label: "Location", value: "Open in Google Maps", href: /^https?:/i.test(org.mapLink) ? org.mapLink : `https://${org.mapLink}` },
+    mapHref && { key: "map", icon: Navigation, label: "Location", value: "Open in Google Maps", href: mapHref },
   ].filter(Boolean);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12">
       <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold">Contact Us</h1>
+        <h1 className="text-3xl font-bold brand-heading">Contact Us</h1>
         <p className="text-muted-foreground mt-1">We'd love to hear from you — reach us or drop a message below.</p>
       </div>
 
@@ -107,10 +144,23 @@ export default function ContactPage() {
         </div>
       )}
 
+      {mapEmbed && (
+        <Card className="mb-10 overflow-hidden p-0">
+          <iframe
+            title={`${org.name || "Our"} location map`}
+            src={mapEmbed}
+            className="h-72 w-full border-0 bg-muted"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </Card>
+      )}
+
       <div className="grid lg:grid-cols-3 gap-8">
         <div className="space-y-4">
           <Card className="p-5">
-            <h3 className="font-semibold mb-3 flex items-center gap-2"><Building2 className="h-4 w-4 text-emerald-600" /> {org.name || "Head Office"}</h3>
+            <h3 className="font-semibold mb-3 flex items-center gap-2"><Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> {org.name || "Head Office"}</h3>
             <p className="text-sm text-muted-foreground">Our head office is ready to help with any question about our schools, training centre, or health care programme.</p>
             {wa && (
               <a

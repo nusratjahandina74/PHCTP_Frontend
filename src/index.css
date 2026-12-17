@@ -371,3 +371,196 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     color: #000000 !important;
   }
 }
+
+
+/* =====================================================================
+ * 🎨 DYNAMIC BRAND THEME (public website)
+ * ---------------------------------------------------------------------
+ * PublicLayout.jsx adds `.brand-scope` to its root element and injects the
+ * Super-Admin colours as CSS custom properties on that element:
+ *   --brand-primary / --brand-accent / --brand-heading / --brand-subheading
+ * (+ derived shades such as --brand-primary-700, --brand-primary-text,
+ * --brand-accent-fg …, already contrast-corrected for the active Light/Dark
+ * theme). Everything below only reads those variables.
+ *
+ * The rules re-map the emerald / green / teal utilities to the PRIMARY colour
+ * and the amber / yellow / orange utilities to the ACCENT colour, so existing
+ * markup follows the dashboard colours without touching every class.
+ * `:where()` keeps specificity at 0,1,0 — real Tailwind variants still win
+ * where a page deliberately sets one.
+ * ===================================================================== */
+.brand-scope { color-scheme: light; }
+.dark .brand-scope { color-scheme: dark; }
+
+/* Section headings / sub-headings (colour is auto-adjusted in Dark Mode). */
+.brand-scope .brand-heading { color: var(--brand-heading); }
+.brand-scope .brand-subheading { color: var(--brand-subheading); }
+.brand-scope .prose :where(h1, h2, h3, h4) { color: var(--brand-heading); }
+
+/* Ready-made brand utilities for new markup. */
+.brand-scope .brand-text { color: var(--brand-primary-text); }
+.brand-scope .brand-accent-text { color: var(--brand-accent-text); }
+.brand-scope .brand-bg { background-color: var(--brand-primary); color: var(--brand-primary-fg); }
+.brand-scope .brand-bg:hover { background-color: var(--brand-primary-700); }
+.brand-scope .brand-accent-bg { background-color: var(--brand-accent); color: var(--brand-accent-fg); }
+.brand-scope .brand-accent-bg:hover { background-color: var(--brand-accent-700); }
+.brand-scope .brand-border { border-color: var(--brand-primary); }
+.brand-scope .brand-underline { border-bottom: 3px solid var(--brand-accent); }
+
+/* Plain links inside CMS content use the primary colour. */
+.brand-scope main a:not([class]) { color: var(--brand-primary-text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Form controls: never dark text on a dark field (or white on white). */
+.brand-scope :is(input, textarea, select) { color: hsl(var(--ui-foreground)); }
+.brand-scope :is(input, textarea)::placeholder { color: hsl(var(--ui-muted-foreground)); opacity: 1; }
+.brand-scope select option { background-color: hsl(var(--ui-background)); color: hsl(var(--ui-foreground)); }
+.dark .brand-scope :is(input, textarea, select) { background-color: hsl(var(--ui-background)); }
+
+/* Dark Mode: legacy light-only neutrals inside the public site stay readable. */
+.dark .brand-scope .text-slate-600,
+.dark .brand-scope .text-slate-500,
+.dark .brand-scope .text-gray-600,
+.dark .brand-scope .text-gray-500 { color: hsl(var(--ui-muted-foreground)); }
+.dark .brand-scope .bg-slate-50,
+.dark .brand-scope .bg-gray-50 { background-color: hsl(var(--ui-muted) / 0.4); }
+.dark .brand-scope .bg-slate-100,
+.dark .brand-scope .bg-gray-100 { background-color: hsl(var(--ui-muted)); }
+
+/* ---- Tailwind colour classes re-mapped to the brand variables ---- */
+:where(.brand-scope) .bg-amber-50{background-color:color-mix(in srgb, var(--brand-accent) 8%, transparent);}
+:where(.brand-scope) .bg-amber-50\/70{background-color:color-mix(in srgb, var(--brand-accent) 5.6%, transparent);}
+:where(.brand-scope) .bg-amber-100{background-color:color-mix(in srgb, var(--brand-accent) 14%, transparent);}
+:where(.brand-scope) .hover\:bg-amber-300:hover{background-color:var(--brand-accent-300);}
+:where(.brand-scope) .bg-amber-400{background-color:var(--brand-accent-400);}
+:where(.brand-scope) .bg-amber-400\/30{background-color:color-mix(in srgb, var(--brand-accent-400) 30%, transparent);}
+:where(.brand-scope) .hover\:bg-amber-400:hover{background-color:var(--brand-accent-400);}
+:where(.brand-scope) .bg-amber-500{background-color:var(--brand-accent);color:var(--brand-accent-fg);}
+:where(.brand-scope) .bg-amber-500\/10{background-color:color-mix(in srgb, var(--brand-accent) 10%, transparent);}
+:where(.brand-scope) .bg-amber-600{background-color:var(--brand-accent);color:var(--brand-accent-fg);}
+:where(.brand-scope) .hover\:bg-amber-600:hover{background-color:var(--brand-accent);}
+:where(.brand-scope) .bg-amber-700{background-color:var(--brand-accent-700);color:var(--brand-accent-fg);}
+:where(.brand-scope) .hover\:bg-amber-700:hover{background-color:var(--brand-accent-700);}
+.dark :where(.brand-scope) .dark\:bg-amber-900\/20{background-color:color-mix(in srgb, var(--brand-accent-900) 20%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-amber-900\/40{background-color:color-mix(in srgb, var(--brand-accent-900) 40%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-amber-950\/20{background-color:color-mix(in srgb, var(--brand-accent-950) 20%, transparent);}
+:where(.brand-scope) .bg-emerald-50{background-color:color-mix(in srgb, var(--brand-primary) 8%, transparent);}
+:where(.brand-scope) .bg-emerald-50\/60{background-color:color-mix(in srgb, var(--brand-primary) 4.8%, transparent);}
+:where(.brand-scope) .bg-emerald-100{background-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+:where(.brand-scope) .bg-emerald-300\/25{background-color:color-mix(in srgb, var(--brand-primary-300) 25%, transparent);}
+:where(.brand-scope) .bg-emerald-400{background-color:var(--brand-primary-400);}
+:where(.brand-scope) .bg-emerald-500{background-color:var(--brand-primary);color:var(--brand-primary-fg);}
+:where(.brand-scope) .bg-emerald-500\/40{background-color:color-mix(in srgb, var(--brand-primary) 40%, transparent);}
+:where(.brand-scope) .bg-emerald-600{background-color:var(--brand-primary);color:var(--brand-primary-fg);}
+:where(.brand-scope) .bg-emerald-600\/10{background-color:color-mix(in srgb, var(--brand-primary) 10%, transparent);}
+:where(.brand-scope) .hover\:bg-emerald-600:hover{background-color:var(--brand-primary);}
+:where(.brand-scope) .bg-emerald-700{background-color:var(--brand-primary-700);color:var(--brand-primary-fg);}
+:where(.brand-scope) .hover\:bg-emerald-700:hover{background-color:var(--brand-primary-700);}
+.dark :where(.brand-scope) .dark\:bg-emerald-900\/30{background-color:color-mix(in srgb, var(--brand-primary-900) 30%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-emerald-900\/40{background-color:color-mix(in srgb, var(--brand-primary-900) 40%, transparent);}
+:where(.brand-scope) .bg-emerald-950\/60{background-color:color-mix(in srgb, var(--brand-primary-950) 60%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-emerald-950\/20{background-color:color-mix(in srgb, var(--brand-primary-950) 20%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-emerald-950\/30{background-color:color-mix(in srgb, var(--brand-primary-950) 30%, transparent);}
+:where(.brand-scope) .bg-teal-50{background-color:color-mix(in srgb, var(--brand-primary) 8%, transparent);}
+:where(.brand-scope) .bg-teal-50\/60{background-color:color-mix(in srgb, var(--brand-primary) 4.8%, transparent);}
+:where(.brand-scope) .hover\:bg-teal-50:hover{background-color:color-mix(in srgb, var(--brand-primary) 8%, transparent);}
+:where(.brand-scope) .bg-teal-100{background-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+:where(.brand-scope) .bg-teal-100\/70{background-color:color-mix(in srgb, var(--brand-primary) 9.8%, transparent);}
+:where(.brand-scope) .hover\:bg-teal-100:hover{background-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+:where(.brand-scope) .bg-teal-600{background-color:var(--brand-primary);color:var(--brand-primary-fg);}
+.dark :where(.brand-scope) .dark\:bg-teal-900\/20{background-color:color-mix(in srgb, var(--brand-primary-900) 20%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-teal-900\/30{background-color:color-mix(in srgb, var(--brand-primary-900) 30%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-teal-900\/40{background-color:color-mix(in srgb, var(--brand-primary-900) 40%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-teal-950\/20{background-color:color-mix(in srgb, var(--brand-primary-950) 20%, transparent);}
+.dark :where(.brand-scope) .dark\:bg-teal-950\/30{background-color:color-mix(in srgb, var(--brand-primary-950) 30%, transparent);}
+:where(.brand-scope) .border-amber-50{border-color:color-mix(in srgb, var(--brand-accent) 8%, transparent);}
+:where(.brand-scope) .border-amber-100{border-color:color-mix(in srgb, var(--brand-accent) 14%, transparent);}
+:where(.brand-scope) .border-amber-200{border-color:color-mix(in srgb, var(--brand-accent) 24%, transparent);}
+:where(.brand-scope) .border-amber-500{border-color:var(--brand-accent);}
+:where(.brand-scope) .border-amber-600{border-color:var(--brand-accent);}
+:where(.brand-scope) .border-amber-700{border-color:var(--brand-accent-700);}
+.dark :where(.brand-scope) .dark\:border-amber-800{border-color:var(--brand-accent-800);}
+:where(.brand-scope) .border-emerald-50{border-color:color-mix(in srgb, var(--brand-primary) 8%, transparent);}
+:where(.brand-scope) .border-emerald-100{border-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+:where(.brand-scope) .border-emerald-200{border-color:color-mix(in srgb, var(--brand-primary) 24%, transparent);}
+:where(.brand-scope) .border-emerald-500{border-color:var(--brand-primary);}
+:where(.brand-scope) .border-emerald-600{border-color:var(--brand-primary);}
+:where(.brand-scope) .border-emerald-600\/20{border-color:color-mix(in srgb, var(--brand-primary) 20%, transparent);}
+:where(.brand-scope) .border-emerald-700{border-color:var(--brand-primary-700);}
+.dark :where(.brand-scope) .dark\:border-emerald-800{border-color:var(--brand-primary-800);}
+.dark :where(.brand-scope) .dark\:border-emerald-900\/40{border-color:color-mix(in srgb, var(--brand-primary-900) 40%, transparent);}
+:where(.brand-scope) .border-teal-100{border-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+:where(.brand-scope) .border-teal-200{border-color:color-mix(in srgb, var(--brand-primary) 24%, transparent);}
+.dark :where(.brand-scope) .dark\:border-teal-800{border-color:var(--brand-primary-800);}
+.dark :where(.brand-scope) .dark\:border-teal-900\/40{border-color:color-mix(in srgb, var(--brand-primary-900) 40%, transparent);}
+:where(.brand-scope) .divide-teal-100>:not([hidden])~:not([hidden]){border-color:color-mix(in srgb, var(--brand-primary) 14%, transparent);}
+.dark :where(.brand-scope) .dark\:divide-teal-900\/40>:not([hidden])~:not([hidden]){border-color:color-mix(in srgb, var(--brand-primary-900) 40%, transparent);}
+:where(.brand-scope) .from-emerald-600\/20{--tw-gradient-from:color-mix(in srgb, var(--brand-primary) 20%, transparent) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary) 20%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-emerald-700{--tw-gradient-from:var(--brand-primary-700) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, var(--brand-primary-700) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-emerald-800{--tw-gradient-from:var(--brand-primary-800) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, var(--brand-primary-800) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-teal-50{--tw-gradient-from:color-mix(in srgb, var(--brand-primary) 8%, transparent) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary) 8%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-teal-50\/80{--tw-gradient-from:color-mix(in srgb, var(--brand-primary) 6.4%, transparent) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary) 6.4%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-teal-100{--tw-gradient-from:color-mix(in srgb, var(--brand-primary) 14%, transparent) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary) 14%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .from-teal-700{--tw-gradient-from:var(--brand-primary-700) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, var(--brand-primary-700) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+.dark :where(.brand-scope) .dark\:from-teal-950\/20{--tw-gradient-from:color-mix(in srgb, var(--brand-primary-950) 20%, transparent) var(--tw-gradient-from-position);--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary-950) 20%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to);}
+:where(.brand-scope) .ring-teal-200{--tw-ring-color:color-mix(in srgb, var(--brand-primary) 24%, transparent);}
+.dark :where(.brand-scope) .dark\:ring-teal-800{--tw-ring-color:var(--brand-primary-800);}
+:where(.brand-scope) .text-amber-50{color:var(--brand-accent-xlight);}
+:where(.brand-scope) .text-amber-100{color:var(--brand-accent-xlight);}
+.dark :where(.brand-scope) .dark\:text-amber-200{color:var(--brand-accent-xlight);}
+.dark :where(.brand-scope) .dark\:text-amber-300{color:var(--brand-accent-300);}
+.dark :where(.brand-scope) .dark\:text-amber-400{color:var(--brand-accent-on-dark);}
+:where(.brand-scope) .text-amber-500{color:var(--brand-accent-text);}
+:where(.brand-scope) .text-amber-600{color:var(--brand-accent-text);}
+:where(.brand-scope) .text-amber-700{color:var(--brand-accent-text);}
+:where(.brand-scope) .text-amber-800{color:var(--brand-accent-text);}
+:where(.brand-scope) .text-amber-900{color:var(--brand-accent-text);}
+:where(.brand-scope) .text-emerald-50{color:var(--brand-primary-xlight);}
+:where(.brand-scope) .text-emerald-100{color:var(--brand-primary-xlight);}
+.dark :where(.brand-scope) .dark\:text-emerald-300{color:var(--brand-primary-300);}
+.dark :where(.brand-scope) .dark\:text-emerald-400{color:var(--brand-primary-on-dark);}
+.dark :where(.brand-scope) .dark\:text-emerald-400\/60{color:color-mix(in srgb, var(--brand-primary-on-dark) 60%, transparent);}
+:where(.brand-scope) .text-emerald-500{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-emerald-600{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-emerald-600\/60{color:color-mix(in srgb, var(--brand-primary-text) 60%, transparent);}
+:where(.brand-scope) .text-emerald-700{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-emerald-700\/60{color:color-mix(in srgb, var(--brand-primary-text) 60%, transparent);}
+:where(.brand-scope) .text-emerald-800{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-emerald-900{color:var(--brand-primary-text);}
+:where(.brand-scope) .hover\:text-emerald-900:hover{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-teal-200{color:var(--brand-primary-xlight);}
+.dark :where(.brand-scope) .dark\:text-teal-200{color:var(--brand-primary-xlight);}
+:where(.brand-scope) .text-teal-300{color:var(--brand-primary-300);}
+.dark :where(.brand-scope) .dark\:text-teal-300{color:var(--brand-primary-300);}
+.dark :where(.brand-scope) .dark\:text-teal-400{color:var(--brand-primary-on-dark);}
+:where(.brand-scope) .text-teal-500{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-teal-600{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-teal-700{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-teal-800{color:var(--brand-primary-text);}
+.dark :where(.brand-scope) .dark\:text-teal-800{color:var(--brand-primary-text);}
+:where(.brand-scope) .text-teal-900{color:var(--brand-primary-text);}
+:where(.brand-scope) .to-emerald-50{--tw-gradient-to:color-mix(in srgb, var(--brand-primary) 8%, transparent) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-emerald-500{--tw-gradient-to:var(--brand-primary) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-emerald-900{--tw-gradient-to:var(--brand-primary-900) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-teal-50\/40{--tw-gradient-to:color-mix(in srgb, var(--brand-primary) 3.2%, transparent) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-teal-300{--tw-gradient-to:var(--brand-primary-300) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-teal-600{--tw-gradient-to:var(--brand-primary) var(--tw-gradient-to-position);}
+:where(.brand-scope) .to-teal-900{--tw-gradient-to:var(--brand-primary-900) var(--tw-gradient-to-position);}
+.dark :where(.brand-scope) .dark\:to-teal-950\/10{--tw-gradient-to:color-mix(in srgb, var(--brand-primary-950) 10%, transparent) var(--tw-gradient-to-position);}
+:where(.brand-scope) .via-emerald-600{--tw-gradient-to:color-mix(in srgb, var(--brand-primary) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--brand-primary) var(--tw-gradient-via-position),var(--tw-gradient-to);}
+:where(.brand-scope) .via-emerald-900\/85{--tw-gradient-to:color-mix(in srgb, color-mix(in srgb, var(--brand-primary-900) 85%, transparent) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),color-mix(in srgb, var(--brand-primary-900) 85%, transparent) var(--tw-gradient-via-position),var(--tw-gradient-to);}
+:where(.brand-scope) .via-teal-600{--tw-gradient-to:color-mix(in srgb, var(--brand-primary) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--brand-primary) var(--tw-gradient-via-position),var(--tw-gradient-to);}
+:where(.brand-scope) .via-teal-800{--tw-gradient-to:color-mix(in srgb, var(--brand-primary-800) 0%, transparent) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--brand-primary-800) var(--tw-gradient-via-position),var(--tw-gradient-to);}
+
+/* Always-white buttons / chips keep a dark brand text in Dark Mode too (never white-on-white). */
+:where(.brand-scope) .bg-white.text-emerald-600,
+:where(.brand-scope) .bg-white.text-emerald-700,
+:where(.brand-scope) .bg-white.text-emerald-800,
+:where(.brand-scope) .bg-white.text-emerald-900,
+:where(.brand-scope) .bg-white.text-teal-600,
+:where(.brand-scope) .bg-white.text-teal-700,
+:where(.brand-scope) .bg-white.text-teal-800,
+:where(.brand-scope) .bg-white.text-teal-900,
+:where(.brand-scope) .bg-white.text-green-600,
+:where(.brand-scope) .bg-white.text-green-700,
+:where(.brand-scope) .bg-white.text-green-800,
+:where(.brand-scope) .bg-white.text-green-900{color:var(--brand-primary-800);}

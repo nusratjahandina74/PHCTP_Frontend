@@ -163,11 +163,11 @@ function LabHeader({ tag, title, desc, action }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           {tag && (
-            <div className="mb-2 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+            <div className="mb-2 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest brand-subheading">
               <span className="h-2.5 w-2.5 bg-amber-500" /> {tag}
             </div>
           )}
-          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{title}</h2>
+          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl brand-heading">{title}</h2>
           <div className="mt-2 h-1 w-16 bg-emerald-600" />
         </div>
         {action}
@@ -425,7 +425,7 @@ export default function TrainingLandingPage() {
                   </div>
                 </div>
                 <div className="w-full p-6 md:p-8">
-                  <div className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+                  <div className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest brand-subheading">
                     <span className="h-2.5 w-2.5 bg-amber-500" /> Message from the Chairman
                   </div>
                   <Quote className="mb-2 h-8 w-8 text-emerald-600/40" />

@@ -146,7 +146,7 @@ export default function MedicalLandingPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {schemes.map((w) => (
               <Card key={w._id} className="p-5">
-                <ShieldCheck className="h-6 w-6 text-emerald-600 mb-3" />
+                <ShieldCheck className="h-6 w-6 text-emerald-600 dark:text-emerald-400 mb-3" />
                 <h3 className="font-semibold">{w.name}</h3>
                 {w.description && <p className="text-sm text-muted-foreground mt-1">{w.description}</p>}
                 {w.percent ? <Badge variant="success" className="mt-3">{w.percent}% discount</Badge> : null}

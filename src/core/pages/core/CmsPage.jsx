@@ -736,27 +736,76 @@ function FooterEditor() {
 }
 
 // ---------------------------------------------------------------------------
-// Website Theme Colors. Three colours (top bar / navbar / footer) saved on the
-// organization profile as topBarColor, navbarColor and footerColor. The public
-// site (PublicLayout.jsx) reads them live and picks readable text automatically.
+// Website Theme Colors. Seven colours saved on the organization profile:
+// topBarColor, navbarColor, footerColor (layout) + primaryColor, accentColor,
+// headingColor, subheadingColor (brand). The public site (PublicLayout.jsx) turns
+// them into CSS custom properties (--brand-primary, --brand-accent, --brand-heading,
+// --brand-subheading) and picks readable text for Light AND Dark Mode automatically.
 // ---------------------------------------------------------------------------
-const THEME_DEFAULTS = { topBarColor: "#ffffff", navbarColor: "#047857", footerColor: "#065f46" };
+const THEME_DEFAULTS = {
+  topBarColor: "#ffffff", navbarColor: "#047857", footerColor: "#065f46",
+  primaryColor: "#059669", accentColor: "#d97706", headingColor: "#0f172a", subheadingColor: "#047857",
+};
+const THEME_KEYS = Object.keys(THEME_DEFAULTS);
 const THEME_FAMILIES = [
-  { name: "Emerald Green", tint: "#ecfdf5", navbar: "#047857", footer: "#065f46" },
-  { name: "Teal", tint: "#f0fdfa", navbar: "#0f766e", footer: "#115e59" },
-  { name: "Royal Blue", tint: "#eff6ff", navbar: "#1d4ed8", footer: "#1e40af" },
-  { name: "Indigo", tint: "#eef2ff", navbar: "#4338ca", footer: "#3730a3" },
-  { name: "Forest Green", tint: "#f0fdf4", navbar: "#166534", footer: "#14532d" },
+  { name: "Emerald Green", tint: "#ecfdf5", navbar: "#047857", footer: "#065f46", primary: "#059669", accent: "#d97706" },
+  { name: "Teal", tint: "#f0fdfa", navbar: "#0f766e", footer: "#115e59", primary: "#0d9488", accent: "#e11d48" },
+  { name: "Royal Blue", tint: "#eff6ff", navbar: "#1d4ed8", footer: "#1e40af", primary: "#2563eb", accent: "#f59e0b" },
+  { name: "Indigo", tint: "#eef2ff", navbar: "#4338ca", footer: "#3730a3", primary: "#4f46e5", accent: "#f59e0b" },
+  { name: "Forest Green", tint: "#f0fdf4", navbar: "#166534", footer: "#14532d", primary: "#16a34a", accent: "#ca8a04" },
 ];
 const THEME_PRESETS = {
   topBarColor: [{ name: "White", color: "#ffffff" }, ...THEME_FAMILIES.map((f) => ({ name: f.name, color: f.tint }))],
   navbarColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.navbar })),
   footerColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.footer })),
+  primaryColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.primary })),
+  accentColor: [
+    { name: "Amber", color: "#d97706" }, { name: "Gold", color: "#ca8a04" }, { name: "Orange", color: "#ea580c" },
+    { name: "Rose", color: "#e11d48" }, { name: "Violet", color: "#7c3aed" }, { name: "Sky", color: "#0284c7" },
+  ],
+  headingColor: [
+    { name: "Slate (default)", color: "#0f172a" }, { name: "Deep Green", color: "#064e3b" }, { name: "Navy", color: "#1e3a8a" },
+    { name: "Indigo", color: "#312e81" }, { name: "Black", color: "#111827" },
+  ],
+  subheadingColor: THEME_FAMILIES.map((f) => ({ name: f.name, color: f.navbar })),
 };
 const hexOr = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(String(v || "").trim()) ? String(v).trim().toLowerCase() : fallback);
+// All seven theme colours, each validated as #rrggbb (invalid values fall back to the default).
+const pickTheme = (src) => Object.fromEntries(THEME_KEYS.map((k) => [k, hexOr(src?.[k], THEME_DEFAULTS[k])]));
 const isLightHex = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 >= 160;
+};
+// ---------------------------------------------------------------------------
+// Colour maths used to turn the Super-Admin colours into CSS custom properties.
+// ensureContrast() nudges a colour toward white (dark surfaces) or black (light
+// surfaces) only as far as needed to reach the target WCAG contrast ratio, so a
+// chosen brand colour stays readable in BOTH Light and Dark Mode.
+// ---------------------------------------------------------------------------
+const LIGHT_BG = "#ffffff";
+const DARK_BG = "#020817"; // the page background in Dark Mode (hsl 222 84% 5%)
+const hexToRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbToHex = (r, g, b) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+const lum = (h) => {
+  const [r, g, b] = hexToRgb(h).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+const mix = (a, b, t) => { const A = hexToRgb(a), B = hexToRgb(b); return rgbToHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); };
+const ensureContrast = (hex, bg, min = 4.5) => {
+  if (contrast(hex, bg) >= min) return hex;
+  const target = lum(bg) < 0.4 ? "#ffffff" : "#000000";
+  for (let t = 0.04; t <= 1.0001; t += 0.04) { const c = mix(hex, target, t); if (contrast(c, bg) >= min) return c; }
+  return target;
+};
+const readableOn = (hex) => (contrast(hex, "#ffffff") >= contrast(hex, "#0f172a") ? "#ffffff" : "#0f172a");
+// Heading / sub-heading colour for the active theme. Light Mode: darkened until it
+// reaches `min` contrast on white. Dark Mode: a near-black "ink" colour becomes
+// near-white; any other colour is lightened until it reaches `min` on the dark page.
+const inkFor = (hex, isDark, min) => {
+  if (!isDark) return ensureContrast(hex, LIGHT_BG, min);
+  if (lum(hex) < 0.02) return "#f8fafc"; // near-black ink (e.g. slate-900) -> near-white
+  return ensureContrast(hex, DARK_BG, min);
 };
 
 function ThemeColorRow({ label, hint, value, fallback, presets, onChange }) {
@@ -795,27 +844,64 @@ function ThemeColorRow({ label, hint, value, fallback, presets, onChange }) {
   );
 }
 
-function ThemeColorFields({ value, onChange }) {
-  const top = hexOr(value.topBarColor, THEME_DEFAULTS.topBarColor);
-  const nav = hexOr(value.navbarColor, THEME_DEFAULTS.navbarColor);
-  const foot = hexOr(value.footerColor, THEME_DEFAULTS.footerColor);
+// Mini copy of the public site (top bar, navbar, heading, buttons, footer) in Light or Dark Mode.
+function ThemePreview({ v, dark }) {
+  const pageBg = dark ? DARK_BG : "#ffffff";
+  const body = dark ? "#cbd5e1" : "#475569";
+  const head = inkFor(v.headingColor, dark, 7);
+  const sub = inkFor(v.subheadingColor, dark, 5);
+  const btn = dark ? ensureContrast(v.primaryColor, DARK_BG, 3) : v.primaryColor;
   const txt = (hex) => (isLightHex(hex) ? "#0f172a" : "#ffffff");
-  const set = (k) => (v) => onChange({ [k]: v });
+  return (
+    <div>
+      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{dark ? "Dark Mode" : "Light Mode"}</div>
+      <div className="overflow-hidden rounded-lg border text-xs" style={{ backgroundColor: pageBg, borderColor: dark ? "#1e293b" : "#e2e8f0" }}>
+        <div className="flex justify-between px-3 py-1.5 font-medium" style={{ backgroundColor: v.topBarColor, color: isLightHex(v.topBarColor) ? "#1e293b" : "#ffffff", borderBottom: isLightHex(v.topBarColor) ? "1px solid #e2e8f0" : "none" }}>
+          <span>+880 1700-000000</span><span>info@example.org</span>
+        </div>
+        <div className="flex items-center gap-3 px-3 py-2.5 font-semibold" style={{ backgroundColor: v.navbarColor, color: txt(v.navbarColor) }}>
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/25">●</span>
+          <span style={{ boxShadow: `inset 0 -3px 0 ${v.accentColor}` }}>Home</span>
+          <span className="font-normal opacity-90">About</span><span className="font-normal opacity-90">Contact</span>
+          <span className="ml-auto rounded px-2 py-1" style={{ backgroundColor: v.accentColor, color: readableOn(v.accentColor) }}>Login</span>
+        </div>
+        <div className="space-y-1.5 px-3 py-4">
+          <div className="font-semibold" style={{ color: sub }}>Who we are</div>
+          <div className="text-base font-bold" style={{ color: head }}>Section heading</div>
+          <div style={{ color: body }}>Body text stays readable on this background.</div>
+          <div className="flex items-center gap-2 pt-1">
+            <span className="rounded-md px-3 py-1.5 font-semibold" style={{ backgroundColor: btn, color: readableOn(btn) }}>Primary button</span>
+            <span className="rounded-full px-2.5 py-1 font-semibold" style={{ backgroundColor: v.accentColor, color: readableOn(v.accentColor) }}>Badge</span>
+          </div>
+        </div>
+        <div className="px-3 py-3" style={{ backgroundColor: v.footerColor, color: txt(v.footerColor) }}>Footer — about text, quick links, contact</div>
+      </div>
+    </div>
+  );
+}
+
+function ThemeColorFields({ value, onChange }) {
+  const v = pickTheme(value);
+  const set = (k) => (val) => onChange({ [k]: val });
+  const row = (key, label, hint) => (
+    <ThemeColorRow label={label} hint={hint} value={value[key]} fallback={THEME_DEFAULTS[key]} presets={THEME_PRESETS[key]} onChange={set(key)} />
+  );
   return (
     <div className="space-y-6">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Quick themes (sets all three colours)</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Quick themes (sets all seven colours)</div>
         <div className="flex flex-wrap gap-2">
           {THEME_FAMILIES.map((f) => (
             <button
               key={f.name}
               type="button"
-              onClick={() => onChange({ topBarColor: "#ffffff", navbarColor: f.navbar, footerColor: f.footer })}
+              onClick={() => onChange({ topBarColor: "#ffffff", navbarColor: f.navbar, footerColor: f.footer, primaryColor: f.primary, accentColor: f.accent, headingColor: "#0f172a", subheadingColor: f.navbar })}
               className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
             >
               <span className="flex overflow-hidden rounded-full border border-black/20">
                 <span className="h-4 w-4" style={{ backgroundColor: f.navbar }} />
-                <span className="h-4 w-4" style={{ backgroundColor: f.footer }} />
+                <span className="h-4 w-4" style={{ backgroundColor: f.primary }} />
+                <span className="h-4 w-4" style={{ backgroundColor: f.accent }} />
               </span>
               {f.name}
             </button>
@@ -823,24 +909,40 @@ function ThemeColorFields({ value, onChange }) {
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-3">
-        <ThemeColorRow label="Top Bar Background Color" hint="Phone / email / social strip. Default #ffffff." value={value.topBarColor} fallback={THEME_DEFAULTS.topBarColor} presets={THEME_PRESETS.topBarColor} onChange={set("topBarColor")} />
-        <ThemeColorRow label="Navbar & Primary Theme Color" hint="Sticky header. Default #047857." value={value.navbarColor} fallback={THEME_DEFAULTS.navbarColor} presets={THEME_PRESETS.navbarColor} onChange={set("navbarColor")} />
-        <ThemeColorRow label="Footer Background Color" hint="Site footer. Default #065f46." value={value.footerColor} fallback={THEME_DEFAULTS.footerColor} presets={THEME_PRESETS.footerColor} onChange={set("footerColor")} />
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Layout colours</div>
+        <div className="grid gap-6 sm:grid-cols-3">
+          {row("topBarColor", "Top Bar Background Color", "Phone / email / social strip. Default #ffffff (text turns dark automatically).")}
+          {row("navbarColor", "Navbar Background Color", "Sticky header. Default #047857.")}
+          {row("footerColor", "Footer Background Color", "Site footer. Default #065f46.")}
+        </div>
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Brand colours</div>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {row("primaryColor", "Primary Brand / Button / Active Color", "Primary buttons, active tabs, badges, icons and links (--brand-primary). Default #059669.")}
+          {row("accentColor", "Secondary / Accent / Highlight Color", "Highlights, underlines, badges and call-to-action accents (--brand-accent). Default #d97706.")}
+        </div>
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Heading colours</div>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {row("headingColor", "Section Heading Color", "Main section titles (--brand-heading). Default #0f172a.")}
+          {row("subheadingColor", "Subheading Accent Color", "Small labels above headings (--brand-subheading). Default #047857.")}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Smart contrast: in Dark Mode the heading becomes <span className="font-mono font-semibold" style={{ color: inkFor(v.headingColor, true, 7), backgroundColor: DARK_BG, padding: "1px 6px", borderRadius: 4 }}>{inkFor(v.headingColor, true, 7)}</span> and
+          the subheading <span className="font-mono font-semibold" style={{ color: inkFor(v.subheadingColor, true, 5), backgroundColor: DARK_BG, padding: "1px 6px", borderRadius: 4 }}>{inkFor(v.subheadingColor, true, 5)}</span> automatically, so they are always readable.
+        </p>
       </div>
 
       <div>
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Live preview</div>
-        <div className="overflow-hidden rounded-lg border text-xs">
-          <div className="flex justify-between px-3 py-1.5" style={{ backgroundColor: top, color: isLightHex(top) ? "#334155" : "#ffffff", borderBottom: isLightHex(top) ? "1px solid #e2e8f0" : "none" }}>
-            <span>+880 1700-000000</span><span>info@example.org</span>
-          </div>
-          <div className="flex items-center gap-4 px-3 py-3 font-semibold" style={{ backgroundColor: nav, color: txt(nav) }}>
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/25">●</span>
-            <span>Home</span><span className="font-normal opacity-90">Programmes</span><span className="font-normal opacity-90">About</span><span className="font-normal opacity-90">Contact</span>
-          </div>
-          <div className="px-3 py-6 text-muted-foreground bg-muted/40">Page content…</div>
-          <div className="px-3 py-4" style={{ backgroundColor: foot, color: txt(foot) }}>Footer — about text, quick links, contact</div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ThemePreview v={v} dark={false} />
+          <ThemePreview v={v} dark />
         </div>
       </div>
     </div>
@@ -857,11 +959,7 @@ function ThemeColorsEditor() {
     api.organization.get()
       .then((res) => {
         const o = res?.organization || {};
-        setForm({
-          topBarColor: hexOr(o.topBarColor, THEME_DEFAULTS.topBarColor),
-          navbarColor: hexOr(o.navbarColor, THEME_DEFAULTS.navbarColor),
-          footerColor: hexOr(o.footerColor, THEME_DEFAULTS.footerColor),
-        });
+        setForm(pickTheme(o));
       })
       .catch(() => toast.error("Could not load the theme colours."))
       .finally(() => setLoading(false));
@@ -870,11 +968,7 @@ function ThemeColorsEditor() {
   const save = async () => {
     setSaving(true);
     try {
-      const payload = {
-        topBarColor: hexOr(form.topBarColor, THEME_DEFAULTS.topBarColor),
-        navbarColor: hexOr(form.navbarColor, THEME_DEFAULTS.navbarColor),
-        footerColor: hexOr(form.footerColor, THEME_DEFAULTS.footerColor),
-      };
+      const payload = pickTheme(form);
       await api.organization.update(payload);
       setForm(payload);
       toast.success("Theme colours saved — the public site updates immediately.");
@@ -891,7 +985,7 @@ function ThemeColorsEditor() {
     <div>
     <SectionCard
       title="Website Theme Colors"
-      description="Pick the exact colours of the top bar, navbar and footer. Text colour switches between light and dark automatically for readability."
+      description="Control every colour of the public website: top bar, navbar, footer, primary / accent colours and heading colours. Text colour adjusts automatically for Light and Dark Mode, and the public site updates immediately after saving."
     >
       <ThemeColorFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
     </SectionCard>

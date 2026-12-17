@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Heart, CheckCircle2, Wallet, ShieldCheck, LogIn, UserPlus } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Heart, CheckCircle2, Wallet, ShieldCheck, LogIn, UserPlus, Copy, Check } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
@@ -24,6 +24,7 @@ const TYPES = [
   { value: "iftar", label: "Iftar / Food" },
   { value: "medical", label: "Medical fund" },
   { value: "education", label: "Education fund" },
+  { value: "training", label: "Training Fund" },
 ];
 
 const MANUAL_METHODS = [
@@ -31,6 +32,61 @@ const MANUAL_METHODS = [
   { value: "nagad", label: "Nagad" },
   { value: "bank", label: "Bank transfer" },
 ];
+
+// Builds the full, copy-ready bank block from the CMS fields (structured fields
+// first, then any free-text notes the Super Admin added).
+function buildBankText(ps = {}) {
+  const lines = [
+    ps.bankName && `Bank Name: ${ps.bankName}`,
+    ps.accountName && `Account Name: ${ps.accountName}`,
+    ps.accountNumber && `Account Number: ${ps.accountNumber}`,
+    ps.branchName && `Branch: ${ps.branchName}`,
+    ps.routingNumber && `Routing Number: ${ps.routingNumber}`,
+    ps.swiftCode && `SWIFT / BIC: ${ps.swiftCode}`,
+    ps.bankDetails && String(ps.bankDetails).trim(),
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fall through to the legacy path */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function CopyButton({ text, label = "Copy" }) {
+  const [copied, setCopied] = useState(false);
+  const onClick = async () => {
+    const ok = await copyText(text);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+  return (
+    <Button type="button" size="sm" variant="outline" onClick={onClick} className="shrink-0">
+      {copied ? <Check className="h-4 w-4 mr-1.5 text-emerald-600" /> : <Copy className="h-4 w-4 mr-1.5" />}
+      {copied ? "Copied!" : label}
+    </Button>
+  );
+}
 
 export default function DonatePage() {
   const { money, org } = useOrgConfig();
@@ -44,14 +100,18 @@ export default function DonatePage() {
   const donor = getCoreUser();
   const donorIsUser = isDonor(donor);
 
-  const paymentSettings = org?.paymentSettings || {};
+  const [searchParams] = useSearchParams();
+  // Fresh payment accounts straight from the CMS (falls back to the cached org config).
+  const [livePayment, setLivePayment] = useState(null);
+  const paymentSettings = { ...(org?.paymentSettings || {}), ...(livePayment || {}) };
   const aamarpayEnabled = paymentSettings.aamarpayEnabled !== false;
   const manualEnabled = paymentSettings.manualPaymentEnabled !== false;
 
+  const presetType = searchParams.get("type");
   const [form, setForm] = useState({
     amount: "",
-    type: "general",
-    causeId: "",
+    type: TYPES.some((t) => t.value === presetType) ? presetType : "general",
+    causeId: searchParams.get("cause") || "",
     note: "",
     method: aamarpayEnabled ? "aamarpay" : (manualEnabled ? "bkash" : "aamarpay"),
     trxRef: "",
@@ -64,12 +124,14 @@ export default function DonatePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Prefill donor identity when logged in.
+  // Always show the latest bKash / Nagad / Bank accounts saved by the Super Admin.
   useEffect(() => {
-    if (donorIsUser) {
-      setForm((f) => ({ ...f }));
-    }
-  }, [donorIsUser]);
+    let alive = true;
+    pub.get("/organization")
+      .then(({ data }) => { if (alive && data?.organization?.paymentSettings) setLivePayment(data.organization.paymentSettings); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   if (loading) return <Loading label="Loading donation options…" />;
 
@@ -182,6 +244,7 @@ export default function DonatePage() {
   }
 
   const isManual = form.method !== "aamarpay";
+  const bankText = buildBankText(paymentSettings);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-12">
@@ -228,24 +291,58 @@ export default function DonatePage() {
           </FormField>
 
           {isManual && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-4 text-sm">
-              <p className="text-amber-900 dark:text-amber-200 font-medium mb-2">
-                Send the amount to our {form.method === "bank" ? "bank account" : form.method} number, then enter the transaction ID below.
+            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-4 text-sm space-y-3">
+              <p className="text-amber-900 dark:text-amber-200 font-medium">
+                {form.method === "bank"
+                  ? "Transfer the amount to the bank account below, then enter the transaction / reference ID."
+                  : `Send the amount to our ${form.method === "bkash" ? "bKash" : "Nagad"} number below, then enter the transaction ID (TrxID).`}
               </p>
-              {paymentSettings.bkashNumber && form.method === "bkash" && (
-                <p className="text-amber-800 dark:text-amber-300">bKash: <b>{paymentSettings.bkashNumber}</b></p>
+
+              {form.method === "bkash" && (
+                paymentSettings.bkashNumber ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/70 dark:bg-black/20 border border-amber-200 dark:border-amber-800 px-3 py-2.5">
+                    <div>
+                      <div className="text-xs text-amber-800 dark:text-amber-300">bKash number</div>
+                      <div className="text-lg font-bold tracking-wide text-slate-900 dark:text-white select-all">{paymentSettings.bkashNumber}</div>
+                    </div>
+                    <CopyButton text={paymentSettings.bkashNumber} label="Copy number" />
+                  </div>
+                ) : (
+                  <p className="text-amber-800 dark:text-amber-300">The bKash number has not been published yet. Please choose another method or contact us.</p>
+                )
               )}
-              {paymentSettings.nagadNumber && form.method === "nagad" && (
-                <p className="text-amber-800 dark:text-amber-300">Nagad: <b>{paymentSettings.nagadNumber}</b></p>
+
+              {form.method === "nagad" && (
+                paymentSettings.nagadNumber ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/70 dark:bg-black/20 border border-amber-200 dark:border-amber-800 px-3 py-2.5">
+                    <div>
+                      <div className="text-xs text-amber-800 dark:text-amber-300">Nagad number</div>
+                      <div className="text-lg font-bold tracking-wide text-slate-900 dark:text-white select-all">{paymentSettings.nagadNumber}</div>
+                    </div>
+                    <CopyButton text={paymentSettings.nagadNumber} label="Copy number" />
+                  </div>
+                ) : (
+                  <p className="text-amber-800 dark:text-amber-300">The Nagad number has not been published yet. Please choose another method or contact us.</p>
+                )
               )}
-              {paymentSettings.bankDetails && form.method === "bank" && (
-                <p className="text-amber-800 dark:text-amber-300 whitespace-pre-line">Bank: {paymentSettings.bankDetails}</p>
+
+              {form.method === "bank" && (
+                bankText ? (
+                  <div className="rounded-md bg-white/70 dark:bg-black/20 border border-amber-200 dark:border-amber-800 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Bank account details</div>
+                      <CopyButton text={bankText} label="Copy details" />
+                    </div>
+                    <pre className="whitespace-pre-wrap break-words font-sans text-sm text-slate-900 dark:text-white select-all">{bankText}</pre>
+                  </div>
+                ) : (
+                  <p className="text-amber-800 dark:text-amber-300">Bank account details have not been published yet. Please choose another method or contact us.</p>
+                )
               )}
-              <div className="mt-3">
-                <FormField label="Transaction ID (TrxID)" required>
-                  <Input value={form.trxRef} onChange={(e) => setForm({ ...form, trxRef: e.target.value })} placeholder="Enter TrxID" />
-                </FormField>
-              </div>
+
+              <FormField label={form.method === "bank" ? "Transaction / Reference ID" : "Transaction ID (TrxID)"} required>
+                <Input value={form.trxRef} onChange={(e) => setForm({ ...form, trxRef: e.target.value })} placeholder="Enter TrxID" />
+              </FormField>
             </div>
           )}
 
