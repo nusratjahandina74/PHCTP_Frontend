@@ -17,6 +17,7 @@ import {
   FaqAccordion, CtaBanner, cmsLink,
 } from "./HomePage.jsx";
 import pub from "../../api/publicApi.js";
+import { isColdError, useColdRetry } from "../../api/warmup.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
 
@@ -192,7 +193,7 @@ export default function TrainingLandingPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [timedOut, setTimedOut] = useState(false);
+  const [round, setFailedRound] = useColdRetry();
   const [certNo, setCertNo] = useState("");
   const [trackValue, setTrackValue] = useState("");
   const [tracking, setTracking] = useState(false);
@@ -202,30 +203,27 @@ export default function TrainingLandingPage() {
   const [levelFilter, setLevelFilter] = useState("all");
   const [shiftPick, setShiftPick] = useState(null);
 
-  // 3-second cold-start guard: show the shimmer skeleton only briefly, then
-  // render the full landing page with default content and hydrate with live CMS
-  // data as soon as the (possibly cold-starting) backend responds.
-  useEffect(() => {
-    const id = setTimeout(() => setTimedOut(true), 3000);
-    return () => clearTimeout(id);
-  }, []);
-
   useEffect(() => {
     let alive = true;
+    let cold = false;
+    const soft = (fallback) => (error) => {
+      if (isColdError(error)) cold = true;
+      return fallback;
+    };
     Promise.all([
-      pub.get("/pages/training").catch(() => ({ data: {} })),
-      pub.get("/courses").catch(() => ({ data: { items: [] } })),
-      pub.get("/stories").catch(() => ({ data: { items: [] } })),
-      pub.get("/projects").catch(() => ({ data: { items: [] } })),
+      pub.get("/pages/training").catch(soft(({ data: {} }))),
+      pub.get("/courses").catch(soft(({ data: { items: [] } }))),
+      pub.get("/stories").catch(soft(({ data: { items: [] } }))),
+      pub.get("/projects").catch(soft(({ data: { items: [] } }))),
       // Same sources the GBSKS home page uses for Services / News / About /
       // Gallery / FAQ / Chairman message.
-      pub.get("/home").catch(() => ({ data: null })),
-      pub.get("/news", { params: { panel: "public" } }).catch(() => ({ data: { items: [] } })),
-      pub.get("/services", { params: { project: "training" } }).catch(() => ({ data: { items: [] } })),
+      pub.get("/home").catch(soft(({ data: null }))),
+      pub.get("/news", { params: { panel: "public" } }).catch(soft(({ data: { items: [] } }))),
+      pub.get("/services", { params: { project: "training" } }).catch(soft(({ data: { items: [] } }))),
     ])
       .then(([page, courses, stories, projects, home, news, services]) => {
         if (!alive) return;
-        setData({
+        const next = {
           page: page.data?.page || null,
           courses: courses.data?.items || [],
           stories: stories.data?.items || [],
@@ -233,18 +231,25 @@ export default function TrainingLandingPage() {
           home: home.data || {},
           allNews: news.data?.items || [],
           projectServices: services.data?.items || [],
-        });
+        };
+        // A failed retry never overwrites content that already loaded.
+        setData((prev) => (cold && prev ? prev : next));
       })
-      .finally(() => alive && setLoading(false));
+      .finally(() => {
+        if (!alive) return;
+        setLoading(false);
+        if (cold) setFailedRound(round);
+      });
     return () => { alive = false; };
-  }, []);
+  }, [round, setFailedRound]);
 
   const sections = useMemo(
     () => [...(data?.page?.sections || [])].filter((s) => s.isActive !== false).sort((a, b) => (a.order || 0) - (b.order || 0)),
     [data],
   );
 
-  if (loading && !timedOut) return <HomeSkeleton />;
+  // Skeleton until the first load settles (includes the backend wake-up).
+  if (loading) return <HomeSkeleton />;
 
   const home = data?.home || {};
   const org = home.organization || orgCfg || {};

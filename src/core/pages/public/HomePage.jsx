@@ -12,6 +12,7 @@ import { Badge } from "../../../components/ui/badge";
 import { Input } from "../../../components/ui/input";
 import { FormField, Textarea, Modal, useToast } from "../../components/common.jsx";
 import pub from "../../api/publicApi.js";
+import { isColdError, useColdRetry } from "../../api/warmup.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
 
@@ -488,32 +489,35 @@ export default function HomePage() {
   const [data, setData] = useState(null);
   const [allNews, setAllNews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [timedOut, setTimedOut] = useState(false);
-
-  // 3-second cold-start guard: after 3s stop blocking and render the fallback
-  // hero + sections, then seamlessly hydrate with live CMS data when it lands.
-  useEffect(() => {
-    const id = setTimeout(() => setTimedOut(true), 3000);
-    return () => clearTimeout(id);
-  }, []);
+  const [round, setFailedRound] = useColdRetry();
 
   useEffect(() => {
     let alive = true;
+    let cold = false;
+    const soft = (fallback) => (error) => {
+      if (isColdError(error)) cold = true;
+      return fallback;
+    };
     Promise.all([
-      pub.get("/home").then((r) => r.data).catch(() => null),
+      pub.get("/home").then((r) => r.data).catch(soft(null)),
       // A fuller news list so the Notice Board and News & Events columns each
       // have enough rows (the /home payload only carries the latest four).
       // panel=public → only Public Website (Global) notices, never other panels.
-      pub.get("/news", { params: { panel: "public" } }).then((r) => r.data?.items || []).catch(() => []),
+      pub.get("/news", { params: { panel: "public" } }).then((r) => r.data?.items || []).catch(soft([])),
     ])
       .then(([home, news]) => {
         if (!alive) return;
-        setData(home);
-        setAllNews(news);
+        // A failed retry never overwrites content that already loaded.
+        setData((prev) => home || prev);
+        setAllNews((prev) => (news.length ? news : prev));
       })
-      .finally(() => { if (alive) setLoading(false); });
+      .finally(() => {
+        if (!alive) return;
+        setLoading(false);
+        if (cold) setFailedRound(round);
+      });
     return () => { alive = false; };
-  }, []);
+  }, [round, setFailedRound]);
 
   // CMS blocks that are NOT one of the fixed sections above. `stats` and
   // `services` are dropped because the Impact Bar and the Programmes grid
@@ -526,10 +530,8 @@ export default function HomePage() {
     [data],
   );
 
-  // Show the skeleton only during the first few seconds of warm-up. After the
-  // 4s guard we render the fallback hero & sections immediately (never blocking
-  // on a cold backend) and hydrate as soon as the live data lands.
-  if (loading && !timedOut) return <HomeSkeleton />;
+  // Skeleton until the first load settles (includes the backend wake-up).
+  if (loading) return <HomeSkeleton />;
 
   const {
     page = {},

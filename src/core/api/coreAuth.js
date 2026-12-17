@@ -29,10 +29,17 @@ export const coreLogout = () => {
 };
 
 export const coreMe = async () => {
-  const res = await core.get("/core/auth/me");
-  const user = res.data?.user;
-  if (user) setCoreUser(user);
-  return user;
+  try {
+    const res = await core.get("/core/auth/me");
+    const user = res.data?.user;
+    if (user) setCoreUser(user);
+    return user;
+  } catch (error) {
+    // Anything but 401 is temporary: keep using the stored user.
+    const stored = getCoreUser();
+    if (error.response?.status !== 401 && stored) return stored;
+    throw error;
+  }
 };
 
 // My Profile -> Change Password. Server verifies currentPassword, hashes + saves

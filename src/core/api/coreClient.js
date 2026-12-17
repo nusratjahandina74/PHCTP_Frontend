@@ -17,14 +17,26 @@ import { API_BASE_URL } from "../../api/baseUrl.js";
 
 const CORE_USER_KEY = "coreUser";
 const CORE_ROLE_KEY = "coreRole";
+const CORE_TOKEN_KEY = "coreAccessToken";
 
-let accessToken = null;
+// sessionStorage keeps the token across F5 and drops it when the tab closes.
+const readToken = () => {
+  try { return sessionStorage.getItem(CORE_TOKEN_KEY); } catch { return null; }
+};
+
+let accessToken = readToken();
 let inflight = null;
 let cachedUser = null;
 
 export const getCoreToken = () => accessToken;
-export const setCoreToken = (token) => { accessToken = token || null; };
-export const clearCoreToken = () => { accessToken = null; inflight = null; };
+export const setCoreToken = (token) => {
+  accessToken = token || null;
+  try {
+    if (accessToken) sessionStorage.setItem(CORE_TOKEN_KEY, accessToken);
+    else sessionStorage.removeItem(CORE_TOKEN_KEY);
+  } catch { /* storage unavailable — memory copy still works */ }
+};
+export const clearCoreToken = () => { setCoreToken(null); inflight = null; };
 
 export const setCoreUser = (user) => {
   cachedUser = user || null;
@@ -104,7 +116,10 @@ core.interceptors.response.use(
         const newToken = await refreshCoreToken();
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return core(originalRequest);
-      } catch {
+      } catch (refreshError) {
+        // Only a real 401 ends the session. A network error, timeout or 5xx
+        // (e.g. Render waking up) leaves the user signed in.
+        if (refreshError?.response?.status !== 401) return Promise.reject(refreshError);
         endCoreSession();
         if (window.location.pathname !== "/login") window.location.href = "/login";
         return Promise.reject(error);
@@ -129,7 +144,7 @@ export const refreshCoreToken = (fn = doCoreRefresh) => {
       .then(fn)
       .then((token) => {
         if (!token) throw new Error("refresh returned no token");
-        accessToken = token;
+        setCoreToken(token);
         return token;
       })
       .finally(() => { inflight = null; });
