@@ -28,6 +28,28 @@ import { useOrgConfig } from "../context/OrgConfigContext.jsx";
 const asOptions = (options) =>
   (options || []).map((o) => (o && typeof o === "object" ? o : { value: o, label: String(o) }));
 
+// --- API response helpers --------------------------------------------------
+// The api layer may hand back the JSON body ({ success, items, page, … }) or a
+// raw axios response ({ data: body }). Normalise both so rows always render.
+const unwrapBody = (res) =>
+  res && typeof res === "object" && !Array.isArray(res) && res.items === undefined && res.data !== undefined && !Array.isArray(res.data)
+    ? res.data
+    : res;
+const listOf = (res) => {
+  const b = unwrapBody(res);
+  if (Array.isArray(b)) return b;
+  if (Array.isArray(b?.items)) return b.items;
+  if (Array.isArray(b?.data)) return b.data;
+  if (Array.isArray(b?.data?.items)) return b.data.items;
+  return [];
+};
+// The backend answers 200 + { success:false, message } for soft failures (for
+// example PROJECT_DB_UNAVAILABLE). Treat those as errors instead of success.
+const softFailure = (res) => {
+  const b = unwrapBody(res);
+  return b && typeof b === "object" && b.success === false ? (b.message || "The server rejected this request.") : null;
+};
+
 const pickRefId = (v) => (v && typeof v === "object" ? v._id ?? v.id ?? "" : v ?? "");
 
 // --- Complex field helpers (no JSON typing for the user) -------------------
@@ -187,8 +209,12 @@ export default function ResourceManager({
     for (const [k, v] of Object.entries(activeFilters)) if (v) query[k] = v;
     resource.list(query)
       .then((res) => {
-        setRows(res.items || []);
-        setMeta({ page: res.page || 1, pages: res.pages || 1, total: res.total || 0 });
+        const failure = softFailure(res);
+        if (failure) { setRows([]); setMeta({ page: 1, pages: 1, total: 0 }); toast.error(failure); return; }
+        const body = unwrapBody(res) || {};
+        const items = listOf(res);
+        setRows(items);
+        setMeta({ page: body.page || 1, pages: body.pages || 1, total: body.total ?? items.length });
       })
       .catch(() => toast.error(`Could not load ${title || "records"}.`))
       .finally(() => setLoading(false));
@@ -205,7 +231,7 @@ export default function ResourceManager({
         Promise.resolve(f.load())
           .then((data) => {
             if (!alive) return;
-            const items = Array.isArray(data) ? data : data?.items || [];
+            const items = listOf(data);
             setRefOptions((prev) => ({ ...prev, [f.name]: items }));
           })
           .catch(() => {});
@@ -232,8 +258,10 @@ export default function ResourceManager({
     setSaving(true);
     try {
       const body = serialize(fields, form);
-      if (editing) { await resource.update(editing._id, body); toast.success(`${itemLabel} updated.`); }
-      else { await resource.create(body); toast.success(`${itemLabel} created.`); }
+      const res = editing ? await resource.update(editing._id, body) : await resource.create(body);
+      const failure = softFailure(res);
+      if (failure) { toast.error(failure); return; }
+      toast.success(editing ? `${itemLabel} updated.` : `${itemLabel} created.`);
       setOpen(false);
       onSaved && onSaved();
       reload();
@@ -246,7 +274,13 @@ export default function ResourceManager({
 
   const remove = async (row) => {
     if (!window.confirm(`Delete this ${itemLabel}?`)) return;
-    try { await resource.remove(row._id); toast.success(`${itemLabel} deleted.`); reload(); }
+    try {
+      const res = await resource.remove(row._id);
+      const failure = softFailure(res);
+      if (failure) { toast.error(failure); return; }
+      toast.success(`${itemLabel} deleted.`);
+      reload();
+    }
     catch (err) { toast.error(err?.response?.data?.message || `Could not delete the ${itemLabel}.`); }
   };
 

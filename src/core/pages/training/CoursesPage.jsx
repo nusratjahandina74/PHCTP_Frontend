@@ -30,6 +30,9 @@ export default function CoursesPage() {
           <ResourceManager
             subtitle="Vocational courses offered through the training programme"
             itemLabel="course"
+            canCreate
+            canEdit
+            canDelete
             searchPlaceholder="Search courses…"
             resource={api.training.courses}
             filters={[{ name: "level", label: "All levels", options: LEVELS }]}
@@ -59,6 +62,9 @@ export default function CoursesPage() {
           <ResourceManager
             subtitle="Group courses into categories"
             itemLabel="category"
+            canCreate
+            canEdit
+            canDelete
             searchPlaceholder="Search categories…"
             resource={api.training.courseCategories}
             defaults={{ isActive: true }}
@@ -78,6 +84,9 @@ export default function CoursesPage() {
           <ResourceManager
             subtitle="Designs used when issuing training certificates"
             itemLabel="template"
+            canCreate
+            canEdit
+            canDelete
             searchPlaceholder="Search templates…"
             resource={api.training.certificateTemplates}
             defaults={{ isActive: true }}
