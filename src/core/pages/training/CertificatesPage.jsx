@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Award, Plus, QrCode, ExternalLink, Printer } from "lucide-react";
 import { Button } from "../../../components/ui/button";
@@ -7,8 +7,9 @@ import {
   PageHeader, SectionCard, DataTable, Pagination, SearchBar, FormField, Modal,
   StatusBadge, Select, useToast,
 } from "../../components/common.jsx";
-import { CertificatePrint } from "../../components/PrintCards.jsx";
-import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
+import CertificateCanvas, {
+  buildCertificateData, normalizeDesign, pickTemplate, printCertificate, verifyUrlFor,
+} from "../../components/CertificateCanvas.jsx";
 import { api } from "../../api/crud.js";
 
 // Certificate issuance with a QR-code generator. The QR encodes the public
@@ -17,7 +18,6 @@ import { api } from "../../api/crud.js";
 
 export default function CertificatesPage() {
   const toast = useToast();
-  const { org } = useOrgConfig();
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1, total: 0 });
   const [page, setPage] = useState(1);
@@ -26,15 +26,20 @@ export default function CertificatesPage() {
   const [loading, setLoading] = useState(true);
   const [trainees, setTrainees] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [issueOpen, setIssueOpen] = useState(false);
   const [form, setForm] = useState({ traineeId: "", batchId: "" });
   const [saving, setSaving] = useState(false);
   const [qr, setQr] = useState(null);
   const [printCert, setPrintCert] = useState(null);
+  const sheetRef = useRef(null);
 
   useEffect(() => {
     api.training.trainees.list({ limit: 200 }).then((r) => setTrainees(r.items || [])).catch(() => {});
     api.training.batches.list({ limit: 200 }).then((r) => setBatches(r.items || [])).catch(() => {});
+    api.training.courses.list({ limit: 200 }).then((r) => setCourses(r.items || [])).catch(() => {});
+    api.training.certificateTemplates.list({ limit: 100 }).then((r) => setTemplates(r.items || [])).catch(() => {});
   }, []);
 
   const load = () => {
@@ -60,7 +65,7 @@ export default function CertificatesPage() {
       setIssueOpen(false);
       setForm({ traineeId: "", batchId: "" });
       setTick((t) => t + 1);
-      if (res?.item?.qrToken) showQr(res.item);
+      if (res?.item) setPrintCert(res.item); // show the freshly issued certificate
     } catch (err) {
       toast.error(err?.response?.data?.message || "Could not issue the certificate.");
     } finally {
@@ -79,6 +84,8 @@ export default function CertificatesPage() {
     }
   };
 
+  const lookups = { trainees, batches, courses, templates };
+
   const columns = [
     { key: "serialNo", header: "Serial no", render: (r) => <span className="font-mono text-xs">{r.serialNo}</span> },
     { key: "holder", header: "Holder", render: (r) => r.snapshot?.traineeName || "—" },
@@ -91,7 +98,7 @@ export default function CertificatesPage() {
       render: (r) => (
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="sm" onClick={() => showQr(r)}><QrCode className="h-4 w-4" /> QR</Button>
-          <Button variant="ghost" size="sm" onClick={() => setPrintCert(r)}><Printer className="h-4 w-4" /> Print</Button>
+          <Button variant="ghost" size="sm" onClick={() => setPrintCert(r)}><Printer className="h-4 w-4" /> View / Print</Button>
         </div>
       ),
     },
@@ -150,18 +157,23 @@ export default function CertificatesPage() {
         open={!!printCert}
         onClose={() => setPrintCert(null)}
         title="Certificate preview"
-        description="Use the Print button to print the A4 certificate."
+        description="A4 landscape. Use Print and choose “Save as PDF” to download it."
         size="xl"
         footer={
           <>
             <Button variant="outline" onClick={() => setPrintCert(null)}>Close</Button>
-            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</Button>
+            <Button onClick={() => printCertificate(sheetRef.current)}><Printer className="h-4 w-4" /> Print / PDF</Button>
           </>
         }
       >
-        <div className="overflow-visible">
-          <CertificatePrint certificate={printCert} org={org} />
-        </div>
+        {printCert && (
+          <CertificateCanvas
+            innerRef={sheetRef}
+            design={normalizeDesign(pickTemplate(printCert, lookups)?.design)}
+            data={buildCertificateData(printCert, lookups)}
+            verifyUrl={verifyUrlFor(printCert.qrToken)}
+          />
+        )}
       </Modal>
 
       {/* QR modal */}

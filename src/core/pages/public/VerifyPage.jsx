@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ShieldCheck, ShieldX, Search, GraduationCap, HeartPulse, QrCode, ArrowLeft,
+  ShieldCheck, ShieldX, Search, GraduationCap, HeartPulse, QrCode, ArrowLeft, Printer,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
 import { Input } from "../../../components/ui/input";
 import { Loading, Select } from "../../components/common.jsx";
+import CertificateCanvas, { normalizeDesign, printCertificate, verifyUrlFor } from "../../components/CertificateCanvas.jsx";
 import core from "../../api/coreClient.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 
@@ -59,14 +60,42 @@ export function VerifyLandingPage() {
 export function VerifyCertificatePage() {
   const { token } = useParams();
   const { date } = useOrgConfig();
-  const [state, setState] = useState({ loading: true, valid: false, data: null, notFound: false });
+  const sheetRef = useRef(null);
+  const [state, setState] = useState({ loading: true, valid: false, data: null, template: null, notFound: false });
 
   useEffect(() => {
     core.get(`/training/certificates/verify/${encodeURIComponent(token)}`)
-      .then(({ data }) => setState({ loading: false, valid: !!data.valid, data: data.certificate || null, notFound: false }))
-      .catch((err) => setState({ loading: false, valid: false, data: null, notFound: err?.response?.status === 404 }))
+      .then(({ data }) => setState({ loading: false, valid: !!data.valid, data: data.certificate || null, template: data.template || null, notFound: false }))
+      .catch((err) => setState({ loading: false, valid: false, data: null, template: null, notFound: err?.response?.status === 404 }))
       ;
   }, [token]);
+
+  const c = state.data;
+  // The full certificate is only shown for an authentic, valid record — a
+  // tampered / revoked one gets the verdict and the raw details only.
+  const certificate = state.valid && c ? (
+    <div className="mb-6 space-y-3">
+      <CertificateCanvas
+        innerRef={sheetRef}
+        design={normalizeDesign(state.template)}
+        verifyUrl={verifyUrlFor(token)}
+        data={{
+          certificateNo: c.certificateNo || c.serialNo,
+          traineeName: c.holderName,
+          fatherName: c.fatherName,
+          motherName: c.motherName,
+          dob: c.dob,
+          courseTitle: c.courseTitle,
+          duration: c.duration,
+          batchCode: c.batchCode,
+          issueDate: c.issueDate,
+        }}
+      />
+      <div className="text-center">
+        <Button type="button" onClick={() => printCertificate(sheetRef.current)}><Printer className="h-4 w-4" /> Print / Save as PDF</Button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <VerifyShell
@@ -75,13 +104,15 @@ export function VerifyCertificatePage() {
       notFound={state.notFound}
       icon={GraduationCap}
       title="Training Certificate"
-      rows={state.data ? [
-        ["Serial No", state.data.serialNo],
-        ["Holder name", state.data.holderName],
-        ["Course", state.data.courseTitle],
-        ["Batch", state.data.batchCode],
-        ["Issue date", date(state.data.issueDate)],
-        ["Status", state.data.status],
+      wide={!!certificate}
+      extra={certificate}
+      rows={c ? [
+        ["Serial No", c.serialNo],
+        ["Holder name", c.holderName],
+        ["Course", c.courseTitle],
+        ["Batch", c.batchCode],
+        ["Issue date", date(c.issueDate)],
+        ["Status", c.status],
       ] : []}
     />
   );
@@ -119,10 +150,10 @@ export function VerifyHealthCardPage() {
   );
 }
 
-function VerifyShell({ loading, valid, notFound, icon: Icon, title, rows }) {
+function VerifyShell({ loading, valid, notFound, icon: Icon, title, rows, wide = false, extra = null }) {
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4">
-      <Card className="w-full max-w-lg overflow-hidden">
+      <Card className={`w-full ${wide ? "max-w-5xl" : "max-w-lg"} overflow-hidden`}>
         <div className={`p-6 text-center text-white ${valid ? "bg-emerald-600" : notFound ? "bg-slate-600" : "bg-red-600"}`}>
           <div className="h-14 w-14 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
             {valid ? <ShieldCheck className="h-8 w-8" /> : <ShieldX className="h-8 w-8" />}
@@ -143,6 +174,7 @@ function VerifyShell({ loading, valid, notFound, icon: Icon, title, rows }) {
                   {valid ? "Verified" : notFound ? "Not found" : "Invalid / tampered"}
                 </Badge>
               </div>
+              {extra}
               {rows.length > 0 && (
                 <dl className="divide-y text-sm">
                   {rows.map(([k, v]) => (

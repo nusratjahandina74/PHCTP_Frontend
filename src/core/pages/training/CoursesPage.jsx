@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Tabs } from "../../components/common.jsx";
 import ResourceManager from "../../components/ResourceManager.jsx";
+import CertificateTemplatesManager from "../../components/CertificateTemplatesManager.jsx";
 import { api } from "../../api/crud.js";
 
-// Dynamic course catalogue + categories + certificate templates. Every field
-// maps 1:1 to the backend `writable` list — no endpoint or option is hard-coded
-// here beyond the domain enums the schema itself defines.
+// Dynamic course catalogue + categories + certificate templates. Courses and
+// categories are config-driven (every field maps 1:1 to the backend `writable`
+// list). Certificate templates use the visual builder with a live preview, which
+// stores its settings in the template's `design` object.
 
 const LEVELS = ["beginner", "intermediate", "advanced"];
 
@@ -81,23 +83,9 @@ export default function CoursesPage() {
       {tab === "templates" && (
         <div>
           <h2 className="text-lg font-semibold mb-1">Certificate templates</h2>
-          <ResourceManager
-            subtitle="Designs used when issuing training certificates"
-            itemLabel="template"
-            canCreate
-            canEdit
-            canDelete
-            searchPlaceholder="Search templates…"
+          <CertificateTemplatesManager
             resource={api.training.certificateTemplates}
-            defaults={{ isActive: true }}
-            fields={[
-              { name: "name", label: "Name", required: true, col: true },
-              { name: "logo", label: "Logo", type: "image", col: true, folder: "logo" },
-              { name: "order", label: "Display order", type: "number" },
-              { name: "design", label: "Design (JSON)", type: "json", span: "full" },
-              { name: "fields", label: "Fields (JSON)", type: "json", span: "full" },
-              { name: "isActive", label: "Active", type: "boolean", col: true, tableLabel: "Status" },
-            ]}
+            subtitle="Visual landscape certificate designs used when issuing training certificates"
           />
         </div>
       )}
